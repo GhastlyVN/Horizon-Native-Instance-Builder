@@ -1,95 +1,100 @@
 {
   "game": "26.3",
-  "health_report_updated_at": "2026-11-15T23:26:02Z",
-  "horizon_commit": "9f42064c11efe7ef3e5ed2baad7ddc2a3b36eea0",
+  "horizon_commit": "f1bb66f353cf67f2aa4665293fc75c8d91186fc7",
+  "registry_generated_at": "2026-11-29 19:41 UTC",
   "schema": 1,
   "selected": [
     {
-      "file": "appleskin-0.1.3.hnmod",
+      "file": "appleskin_hzn-0.2.0.hmod",
       "game": "26.3",
-      "id": "appleskin",
-      "sha256": "2dac91d4c4c4ab65684f41a3279c6b27beffa7407e5362b0d7a97c28c07914a6",
-      "size": 9857,
-      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/appleskin-0.1.3/appleskin-0.1.3.hnmod",
-      "version": "0.1.3"
+      "id": "appleskin_hzn",
+      "sha256": "e3d367acdd4de948dad3385b781d7c284d8a6989edd42a32be1dab22643b3c62",
+      "size": 12351,
+      "url": "https://dl.playhorizon.dev/mods/releases/appleskin_hzn-0.2.0/appleskin_hzn-0.2.0.hmod",
+      "version": "0.2.0"
     },
     {
-      "file": "hud_plus-4.hnmod",
+      "file": "freecam_plus-2.0.1.hmod",
       "game": "26.3",
-      "id": "hud_plus",
-      "sha256": "0f94e0502ccd6a2b4905d4f4e41073e06726cb7ce50cd0d9ec1035841d72a957",
-      "size": 60129,
-      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/hud_plus-4/hud_plus-4.hnmod",
-      "version": "4"
+      "id": "freecam_plus",
+      "sha256": "dbf6836c3911945342c28787423dd764e6e0a2454fdf31edae8162b01bcbcf4a",
+      "size": 10153,
+      "url": "https://dl.playhorizon.dev/mods/releases/freecam_plus-2.0.1/freecam_plus-2.0.1.hmod",
+      "version": "2.0.1"
     },
     {
-      "file": "fast_items-0.1.0.hnmod",
+      "file": "inventory_blur-1.0.0.hmod",
       "game": "26.3",
-      "id": "fast_items",
-      "sha256": "c3acd8adfeac6450c3a13b5172c8abb298cb3ceb355dfc539b4bdd653ef15502",
-      "size": 6636,
-      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/fast_items-0.1.0/fast_items-0.1.0.hnmod",
-      "version": "0.1.0"
-    },
-    {
-      "file": "fullbright_horizon-1.0.0.hnmod",
-      "game": "26.3",
-      "id": "fullbright_horizon",
-      "sha256": "db6175eec1711dbc5ab2a2edc40eee9cbc4080ec1d706a3cef688e54ba9cb017",
-      "size": 7690,
-      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/fullbright_horizon-1.0.0/fullbright_horizon-1.0.0.hnmod",
+      "id": "inventory_blur",
+      "sha256": "b1ec82e02c02672576b707bf46f0280c21d0205f161273fdae44d1606e483789",
+      "size": 11795,
+      "url": "https://dl.playhorizon.dev/mods/releases/inventory_blur-1.0.0/inventory_blur-1.0.0.hmod",
       "version": "1.0.0"
     },
     {
-      "file": "jade-26.3.8.hnmod",
+      "file": "map_preview-2.0.7.hmod",
       "game": "26.3",
-      "id": "jade",
-      "sha256": "eeb74fbcfbe75e568ecebdc82c8091c482e4f929dcb1f4d7390052d2ef8c5da8",
-      "size": 222986,
-      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/jade-26.3.8/jade-26.3.8.hnmod",
-      "version": "26.3.8"
+      "id": "map_preview",
+      "sha256": "6e1099ac35460a4ac122c805e488b5843634fe9598f6ab430a814f942c0e368e",
+      "size": 42604,
+      "url": "https://dl.playhorizon.dev/mods/releases/map_preview-2.0.7/map_preview-2.0.7.hmod",
+      "version": "2.0.7"
     },
     {
-      "file": "jei-0.2.1.hnmod",
+      "file": "durability-0.2.1.hmod",
       "game": "26.3",
-      "id": "jei",
-      "sha256": "d0a840069ff9fb877021829584df72441928a9283feb27df30d244837bc7f2af",
-      "size": 31495,
-      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/jei-0.2.1/jei-0.2.1.hnmod",
+      "id": "durability",
+      "sha256": "b70cbea3c1ecb2c31ba4823c4881cf1f93e6ba2fa517306dfa444687e6fb69a7",
+      "size": 11020,
+      "url": "https://dl.playhorizon.dev/mods/releases/durability-0.2.1/durability-0.2.1.hmod",
       "version": "0.2.1"
     },
     {
-      "file": "zoom-2.0.0.hnmod",
+      "file": "chattimestamps-0.2.0.hmod",
       "game": "26.3",
-      "id": "zoom",
-      "sha256": "49fa2d7d635225c53304fbf1477606c0677eb23d94dac75b730f6c3ba065f127",
-      "size": 5886,
-      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/zoom-2.0.0/zoom-2.0.0.hnmod",
-      "version": "2.0.0"
+      "id": "chattimestamps",
+      "sha256": "8941f9b1c78d500ab1580740e8635607c27b77727d1f16147ec88c676467945f",
+      "size": 12682,
+      "url": "https://dl.playhorizon.dev/mods/releases/chattimestamps-0.2.0/chattimestamps-0.2.0.hmod",
+      "version": "0.2.0"
     },
     {
-      "file": "enchantmenthints-0.1.0.hnmod",
+      "file": "dynamicfps-0.2.1.hmod",
       "game": "26.3",
-      "id": "enchantmenthints",
-      "sha256": "6f1b80a7c22e02b086d5eea2ed6f7c5481b3e40d6a974bf9e382a3df4a2de9df",
-      "size": 18659,
-      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/enchantmenthints-0.1.0/enchantmenthints-0.1.0.hnmod",
-      "version": "0.1.0"
-    }
-  ],
-  "skipped": [
-    {
-      "detail": "no source function 'horizon_client::game::Game<'_>::mapped_key'; use an exact crate::module::function, Type::method or <Type as Trait>::method ID",
-      "id": "freecam",
-      "reason": "official Nightly health check: E_TARGET_NOT_FOUND (apply)",
-      "version": "0.1.0"
+      "id": "dynamicfps",
+      "sha256": "31d4e99f35b1644740d2caf75a7864b917d4a52863b7d908a3c9351a82ce4e7b",
+      "size": 8432,
+      "url": "https://dl.playhorizon.dev/mods/releases/dynamicfps-0.2.1/dynamicfps-0.2.1.hmod",
+      "version": "0.2.1"
     },
     {
-      "detail": "no source function 'horizon_client::game::tweaks::Game<'_>::sort_slots'; use an exact crate::module::function, Type::method or <Type as Trait>::method ID",
-      "id": "inventory_profiles",
-      "reason": "official Nightly health check: E_TARGET_NOT_FOUND (apply)",
+      "file": "centered_crosshair-1.0.0.hmod",
+      "game": "26.3",
+      "id": "centered_crosshair",
+      "sha256": "c7c6aa26408385c927598b4f6ccb42cc9d431907c28e83d07ad380cd325ac156",
+      "size": 8545,
+      "url": "https://dl.playhorizon.dev/mods/releases/centered_crosshair-1.0.0/centered_crosshair-1.0.0.hmod",
       "version": "1.0.0"
+    },
+    {
+      "file": "gamma-1.0.2.hmod",
+      "game": "26.3",
+      "id": "gamma",
+      "sha256": "b8dc1cffaca740f80e6768fa289702a4f24d5a3dbdb2c608c79171c9d72fc2be",
+      "size": 6821,
+      "url": "https://dl.playhorizon.dev/mods/releases/gamma-1.0.2/gamma-1.0.2.hmod",
+      "version": "1.0.2"
+    },
+    {
+      "file": "imfast.hmod",
+      "game": "26.3",
+      "id": "imfast",
+      "sha256": "3132ed18ca60e573bbb0d8702c17c78042fcc6287ffca5935e23d5da4c10e732",
+      "size": 8129,
+      "url": "https://dl.playhorizon.dev/mods/releases/imfast-0.2.1/imfast.hmod",
+      "version": "0.2.1"
     }
   ],
+  "skipped": [],
   "source": "Horizon official mod registry"
 }

@@ -127,7 +127,7 @@ class GithubApiTests(unittest.TestCase):
             output = root / "commit"
             output.symlink_to(victim)
             report = root / "report.json"
-            with patch.object(resolve, "fetch_release", return_value=release), patch(
+            with patch.object(resolve, "fetch_tag", return_value=release), patch(
                 "sys.argv", ["resolve", "--output", str(output), "--report", str(report)]
             ):
                 with self.assertRaisesRegex(ValueError, "linked or non-regular"):
@@ -138,7 +138,7 @@ class GithubApiTests(unittest.TestCase):
             output.unlink()
             output.write_text("old", encoding="utf-8")
             report.mkdir()
-            with patch.object(resolve, "fetch_release", return_value=release), patch(
+            with patch.object(resolve, "fetch_tag", return_value=release), patch(
                 "sys.argv", ["resolve", "--output", str(output), "--report", str(report)]
             ):
                 with self.assertRaisesRegex(ValueError, "non-regular"):
@@ -151,7 +151,7 @@ class GithubApiTests(unittest.TestCase):
             root = Path(tmp)
             output = root / "nested" / "commit.txt"
             report = root / "nested" / "report.json"
-            with patch.object(resolve, "fetch_release", return_value=release), patch(
+            with patch.object(resolve, "fetch_tag", return_value=release), patch(
                 "sys.argv", ["resolve", "--output", str(output), "--report", str(report)]
             ):
                 resolve.main()
@@ -197,7 +197,7 @@ class GithubApiTests(unittest.TestCase):
     def test_commit_and_report_paths_must_not_alias(self):
         with TemporaryDirectory() as tmp:
             output = Path(tmp) / "same.txt"
-            with patch.object(resolve, "fetch_release") as fetch:
+            with patch.object(resolve, "fetch_tag") as fetch:
                 with patch(
                     "sys.argv", ["resolve", "--output", str(output), "--report", str(output)]
                 ):
@@ -220,14 +220,14 @@ class GithubApiTests(unittest.TestCase):
             def geturl(self):
                 return "https://evil.example/releases"
 
-        with self.assertRaisesRegex(ValueError, "non-GitHub host"):
+        with self.assertRaisesRegex(ValueError, "non-approved host"):
             read_json_limited(
                 "https://api.github.com/repos/x/y/releases",
                 opener=lambda _url: Redirected(b"{}"),
             )
 
     def test_read_json_limited_requires_an_approved_url(self):
-        with self.assertRaisesRegex(ValueError, "non-GitHub API JSON URL"):
+        with self.assertRaisesRegex(ValueError, "non-approved API JSON URL"):
             read_json_limited("http://evil.example/releases", opener=lambda _url: None)
 if __name__ == "__main__":
     unittest.main()

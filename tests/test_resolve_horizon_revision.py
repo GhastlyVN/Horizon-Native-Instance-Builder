@@ -7,53 +7,58 @@ from unittest import mock
 
 from scripts.resolve_horizon_revision import (
     UPSTREAM_REPOSITORY,
-    fetch_release,
+    fetch_tag,
     main,
-    release_api,
+    tag_api,
 )
 
 
-def github_release(tag="nightly", commit="a" * 40):
+def gitlab_tag(name="nightly", commit="a" * 40, created="2026-11-22T14:54:23.000+00:00"):
     return {
-        "tag_name": tag,
-        "name": f"Nightly {tag}",
-        "prerelease": True,
-        "published_at": "2026-11-13T07:47:16Z",
-        "target_commitish": commit,
-        "html_url": f"https://github.com/horizon-rust/horizon/releases/tag/{tag}",
+        "name": name,
+        "message": "",
+        "target": commit,
+        "commit": {"id": commit, "created_at": created, "title": "Test nightly"},
     }
 
 
 class ResolveHorizonRevisionTests(unittest.TestCase):
-    def test_defaults_to_upstream(self):
+    def test_defaults_to_upstream_gitlab(self):
         self.assertEqual(
-            release_api(UPSTREAM_REPOSITORY),
-            "https://api.github.com/repos/horizon-rust/horizon/releases/tags/",
+            tag_api(UPSTREAM_REPOSITORY),
+            "https://gitlab.com/api/v4/projects/horizon-rust%2Fhorizon/repository/tags/",
         )
 
     def test_custom_repository_is_used_and_recorded(self):
-        response = io.BytesIO(json.dumps(github_release()).encode())
+        response = io.BytesIO(json.dumps(gitlab_tag()).encode())
         with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response) as opened:
-            release = fetch_release("nightly", "GhastlyVN/horizon")
+            tag = fetch_tag("nightly", "GhastlyVN/horizon")
         opened.assert_called_once_with(
-            "https://api.github.com/repos/GhastlyVN/horizon/releases/tags/nightly"
+            "https://gitlab.com/api/v4/projects/GhastlyVN%2Fhorizon/repository/tags/nightly"
         )
-        self.assertEqual(release["repository"], "GhastlyVN/horizon")
+        self.assertEqual(tag["repository"], "GhastlyVN/horizon")
+        self.assertEqual(tag["install_tag"], "nightly-2026-11-22-aaaaaaa")
 
-    def test_elyby_nightly_tag_is_supported(self):
-        response = io.BytesIO(json.dumps(github_release("elyby-nightly")).encode())
+    def test_dated_nightly_tag_is_supported(self):
+        response = io.BytesIO(json.dumps(gitlab_tag("nightly-2026-11-20", "b" * 40)).encode())
         with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response):
-            release = fetch_release("elyby-nightly", "GhastlyVN/horizon")
-        self.assertEqual(release["tag"], "elyby-nightly")
+            tag = fetch_tag("nightly-2026-11-20", "horizon-rust/horizon")
+        self.assertEqual(tag["tag"], "nightly-2026-11-20")
 
     def test_invalid_repository_is_rejected_before_network(self):
         with mock.patch("scripts.resolve_horizon_revision.open_url") as opened:
             with self.assertRaisesRegex(ValueError, "OWNER/REPO"):
-                fetch_release("nightly", "horizon")
+                fetch_tag("nightly", "horizon")
         opened.assert_not_called()
 
+    def test_missing_immutable_commit_is_refused(self):
+        response = io.BytesIO(json.dumps({"name": "nightly", "target": "short"}).encode())
+        with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response):
+            with self.assertRaisesRegex(ValueError, "immutable 40-character commit"):
+                fetch_tag("nightly", "horizon-rust/horizon")
+
     def test_main_writes_repository_to_report(self):
-        response = io.BytesIO(json.dumps(github_release()).encode())
+        response = io.BytesIO(json.dumps(gitlab_tag()).encode())
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "commit.txt"
             report = Path(temp) / "nightly.json"
@@ -77,6 +82,7 @@ class ResolveHorizonRevisionTests(unittest.TestCase):
         self.assertIn('default: ""', block)
         self.assertIn('required: false', block)
         self.assertIn('--repository "$HORIZON_SOURCE_REPOSITORY"', workflow)
+        self.assertIn("gitlab.com/${HORIZON_SOURCE_REPOSITORY}.git", workflow)
 
 
 if __name__ == "__main__":

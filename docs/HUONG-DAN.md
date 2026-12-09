@@ -1,6 +1,6 @@
 # Hướng dẫn Horizon Native Instance Builder
 
-Builder tạo native client Horizon cho Windows và Linux cùng bộ native mod đã được kiểm tra tương thích với đúng Nightly. Máy của bạn không phải tự biên dịch.
+Builder tạo native client Horizon cho Windows và Linux cùng bộ native mod lấy từ registry chính thức, ghim theo đúng bản game build của Nightly đã chọn. Máy của bạn không phải tự biên dịch.
 
 **Đầu ra đã được sửa:** artifact chứa thư mục instance thật theo cấu trúc `instances/<id>/`, không còn bắt bạn khôi phục một file `instance.zip` bằng chức năng Import/Restore.
 
@@ -15,34 +15,35 @@ Backup Horizon đặt tại:
 
 ## 2. Bộ mod
 
-Workflow tải phiên bản registry mới nhất và kiểm tra SHA-256, manifest cũng như báo cáo tương thích của đúng Horizon Nightly.
+Workflow tải phiên bản registry mới nhất từ `dl.playhorizon.dev`, kiểm tra SHA-256 và `horizon-mod.toml` của từng gói `.hmod`.
 
 Danh sách mod đang yêu cầu:
 
-- AppleSkin
-- HUD+
-- Fast Items
-- Fullbright Horizon
-- Jade
-- JEI
-- Zoom
-- Enchantment Hints
-- Inventory Profiles (chỉ được đưa vào nếu bản registry tương thích)
+- AppleSkin (`appleskin_hzn`)
+- Freecam Plus (`freecam_plus`)
+- Inventory Blur (`inventory_blur`)
+- Map Preview (`map_preview`)
+- Durability (`durability`)
+- Chat Timestamps (`chattimestamps`)
+- Dynamic FPS (`dynamicfps`)
+- Centered Crosshair (`centered_crosshair`)
+- Gamma (`gamma`)
+- ImFast (`imfast`)
 
-Freecam và Inventory Profiles không được ép cài nếu registry báo lỗi target trên Nightly hiện tại. Danh sách thực tế đã build được ghi trong artifact `registry-mod-selection`.
+Registry hiện ghim tương thích theo bản game (`game: "26.3"`), không còn báo cáo native-health theo từng commit. Danh sách thực tế đã build được ghi trong artifact `registry-mod-selection`.
 
 ## 3. Quét phiên bản Horizon và cập nhật mod
 
-Workflow **Refresh Horizon versions and native mods** tự chạy mỗi tuần (thứ Hai) và cũng có thể chạy thủ công trong Actions. Nó quét các bản Horizon Nightly chính thức, lưu danh sách vào `catalog/horizon-versions.json`, rồi đồng bộ các gói .hnmod mới nhất đã được registry và báo cáo tương thích chính thức xác nhận cho đúng commit. Mod cũ sẽ được thay bằng bản mới trong `registry/mods/`, kèm checksum và phiên bản trong `registry/mods-index.json`.
+Workflow **Refresh Horizon versions and native mods** tự chạy mỗi tuần (thứ Hai) và cũng có thể chạy thủ công trong Actions. Nó quét các tag Nightly trên GitLab `horizon-rust/horizon`, lưu danh sách vào `catalog/horizon-versions.json`, rồi đồng bộ các gói `.hmod` mới nhất từ registry chính thức cho đúng bản game. Mod cũ sẽ được thay bằng bản mới trong `registry/mods/`, kèm checksum và phiên bản trong `registry/mods-index.json`.
 
-Nếu báo cáo tương thích đã cũ hoặc không khớp commit Nightly, workflow dừng và không đưa mod chưa xác minh vào repo.
+Nếu registry thiếu gói hoặc checksum không khớp, workflow dừng và không đưa mod chưa xác minh vào repo.
 
 ## 4. Chọn phiên bản để build
 
 Trong **Actions → Build Horizon Native Instance → Run workflow**:
-- `horizon_ref`: nhập `nightly` để chọn bản mới nhất, hoặc chọn tag như `nightly-2026-11-08` từ `catalog/horizon-versions.json`.
-- `horizon_source_repository`: để trống dùng upstream `horizon-rust/horizon`; muốn dùng fork thì ghi `OWNER/REPO` (ví dụ `GhastlyVN/horizon`).
-- `include_native_mods`: bật khi muốn build mod đã được xác minh cho đúng commit. Tắt nếu muốn build core-only cho một Nightly cũ không có báo cáo tương thích tương ứng.
+- `horizon_ref`: nhập `nightly` để chọn bản mới nhất, hoặc chọn tag như `nightly-2026-11-20` từ `catalog/horizon-versions.json`.
+- `horizon_source_repository`: để trống dùng upstream GitLab `horizon-rust/horizon`; muốn dùng fork thì ghi `OWNER/REPO` (ví dụ `GhastlyVN/horizon`).
+- `include_native_mods`: bật khi muốn build mod từ registry cho bản game của Nightly đã chọn. Tắt nếu muốn build core-only.
 - Các phiên bản cũ vẫn phải khớp Minecraft version trong `research-lock.json`; nếu không, bước xác minh Minecraft sẽ từ chối build.
 
 ## 5. Chạy build
@@ -59,7 +60,7 @@ Tải artifact `horizon-instance-windows-x86_64` và giải nén **một lần**
 
 - `instances/horizon-native-<commit7>/`: thư mục instance thật, chứa dữ liệu đã giải nén.
 - `native-build/windows-x86_64/horizon-client.exe`: native client.
-- `build-inputs/mods/`: các gói .hnmod dùng để build.
+- `build-inputs/mods/`: các gói `.hmod` dùng để build.
 - `build-manifest.json`: checksum và thông tin nguồn build.
 - `README-INSTALL.txt`: hướng dẫn cài.
 

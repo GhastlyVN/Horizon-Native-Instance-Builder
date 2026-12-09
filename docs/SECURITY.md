@@ -1,6 +1,6 @@
 # Security model
 
-Native `.hnmod` files contain Rust code and are not sandboxed. Build only mods you trust.
+Native `.hmod` files are Rust source bundles and are not sandboxed. Build only mods you trust.
 
 - Use GitHub-hosted ephemeral runners, not a personal self-hosted runner.
 - Workflow token is read-only.

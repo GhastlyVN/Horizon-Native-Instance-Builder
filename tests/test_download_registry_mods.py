@@ -2,10 +2,9 @@ import hashlib
 import io
 import json
 import pathlib
-import tempfile
 import struct
+import tempfile
 import unittest
-from unittest.mock import patch
 import zipfile
 from unittest.mock import patch
 
@@ -16,141 +15,97 @@ from scripts.download_registry_mods import (
 
 
 class RegistryModSelectionTests(unittest.TestCase):
-    def make_bundle(self, extra_entries=()):
+    def make_bundle(self, extra_entries=(), version="1.2.0"):
         payload = io.BytesIO()
         with zipfile.ZipFile(payload, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr("horizon-native.json", json.dumps({
-                "id": "sample", "version": "1.2.0", "game": "26.3"
-            }))
-            archive.writestr("mixins/sample/horizon-mixin.toml", '[mod]\nid = "sample"\n')
+            archive.writestr("horizon-mod.toml", (
+                'id = "sample"\n'
+                'name = "Sample"\n'
+                f'version = "{version}"\n'
+                'side = "client"\n\n'
+                '[native]\n'
+                'game = "26.3"\n'
+            ))
+            archive.writestr("src/lib.rs", "pub fn hook() {}\n")
             for name, content in extra_entries:
                 archive.writestr(name, content)
         data = payload.getvalue()
         expected = {
             "id": "sample",
-            "version": "1.2.0",
+            "version": version,
             "game": "26.3",
             "size": len(data),
             "sha256": hashlib.sha256(data).hexdigest(),
         }
         return data, expected
 
-    def make_index(self, published="2026-11-08"):
+    def make_index(self):
         return {
-            "projects": [{
+            "mirror_base": "https://dl.playhorizon.dev/mods",
+            "skipped_revoked": [],
+            "mods": [{
                 "id": "sample",
                 "kind": "native-mod",
-                "versions": [{
-                    "version": "1.2.0",
-                    "published": published,
-                    "game": "26.3",
-                    "file": {
-                        "name": "sample-1.2.0.hnmod",
-                        "url": "https://github.com/example/sample/releases/download/v1.2.0/sample-1.2.0.hnmod",
-                        "size": 100,
-                        "sha256": "a" * 64,
-                    },
-                }],
+                "version": "1.2.0",
+                "published": "2026-11-08",
+                "game": "26.3",
+                "file": "sample-1.2.0.hmod",
+                "size": 100,
+                "sha256": "a" * 64,
+                "status": "cached",
             }],
-            "revoked": [],
         }
 
-    def test_selects_latest_version_when_health_report_matches(self):
-        selected, skipped = choose_versions(
-            self.make_index(),
-            {"horizon": "1" * 40, "broken": {}},
-            "2026-11-14T00:09:00Z",
-            ("sample",),
-            "26.3",
-            "1" * 40,
-        )
+    def test_selects_compatible_cached_mod(self):
+        selected, skipped = choose_versions(self.make_index(), ("sample",), "26.3")
         self.assertEqual([item["version"] for item in selected], ["1.2.0"])
         self.assertEqual(skipped, [])
-
-    def test_skips_version_marked_broken_on_latest_nightly(self):
-        selected, skipped = choose_versions(
-            self.make_index(),
-            {"horizon": "1" * 40, "broken": {"sample": {
-                "version": "1.2.0", "code": "E_TARGET_NOT_FOUND", "stage": "apply"
-            }}},
-            "2026-11-14T00:09:00Z",
-            ("sample",),
-            "26.3",
-            "1" * 40,
+        self.assertEqual(
+            selected[0]["url"],
+            "https://dl.playhorizon.dev/mods/releases/sample-1.2.0/sample-1.2.0.hmod",
         )
+
+    def test_skips_mod_for_another_game(self):
+        selected, skipped = choose_versions(self.make_index(), ("sample",), "26.4")
         self.assertEqual(selected, [])
-        self.assertIn("E_TARGET_NOT_FOUND", skipped[0]["reason"])
+        self.assertIn("targets game", skipped[0]["reason"])
 
-    def test_empty_broken_record_fails_closed(self):
-        with self.assertRaisesRegex(ValueError, "invalid native-health broken record"):
-            choose_versions(
-                self.make_index(),
-                {"horizon": "1" * 40, "broken": {"sample": {}}},
-                "2026-11-14T00:09:00Z",
-                ("sample",),
-                "26.3",
-                "1" * 40,
-            )
-
-    def test_refuses_health_report_for_another_horizon_commit(self):
-        with self.assertRaisesRegex(ValueError, "not the selected Nightly"):
-            choose_versions(
-                self.make_index(),
-                {"horizon": "2" * 40, "broken": {}},
-                "2026-11-14T00:09:00Z",
-                ("sample",),
-                "26.3",
-                "1" * 40,
-            )
-
-    def test_refuses_mod_published_after_health_report_date(self):
-        with self.assertRaisesRegex(ValueError, "not demonstrably before"):
-            choose_versions(
-                self.make_index("2026-11-14"),
-                {"horizon": "1" * 40, "broken": {}},
-                "2026-11-14T00:09:00Z",
-                ("sample",),
-                "26.3",
-                "1" * 40,
-            )
-
-    def test_refuses_malformed_revocations(self):
+    def test_skips_mod_not_cached_on_mirror(self):
         index = self.make_index()
-        index["revoked"] = {"sample": {"reason": "unsafe"}}
-        with self.assertRaisesRegex(ValueError, "revocations must be a list"):
-            choose_versions(
-                index,
-                {"horizon": "1" * 40, "broken": {}},
-                "2026-11-14T00:09:00Z",
-                ("sample",),
-                "26.3",
-                "1" * 40,
-            )
+        index["mods"][0]["status"] = "missing"
+        selected, skipped = choose_versions(index, ("sample",), "26.3")
+        self.assertEqual(selected, [])
+        self.assertIn("not cached", skipped[0]["reason"])
 
-    def test_skips_revoked_project(self):
+    def test_skips_revoked_mod(self):
         index = self.make_index()
-        index["revoked"] = [{"id": "sample"}]
-        selected, skipped = choose_versions(
-            index,
-            {"horizon": "1" * 40, "broken": {}},
-            "2026-11-14T00:09:00Z",
-            ("sample",),
-            "26.3",
-            "1" * 40,
-        )
+        index["skipped_revoked"] = ["sample"]
+        selected, skipped = choose_versions(index, ("sample",), "26.3")
         self.assertEqual(selected, [])
         self.assertIn("revoked", skipped[0]["reason"])
 
-    def test_refuses_malformed_broken_map(self):
-        with self.assertRaisesRegex(ValueError, "broken map must be an object"):
-            choose_versions(
-                self.make_index(),
-                {"horizon": "1" * 40, "broken": ["sample"]},
-                "2026-11-14T00:09:00Z",
-                ("sample",),
-                "26.3",
-                "1" * 40,
-            )
+    def test_refuses_unknown_or_non_native_mod(self):
+        with self.assertRaisesRegex(ValueError, "missing or is not a native mod"):
+            choose_versions(self.make_index(), ("other",), "26.3")
+
+    def test_refuses_malformed_mods_array(self):
+        index = self.make_index()
+        index["mods"] = {"sample": {}}
+        with self.assertRaisesRegex(ValueError, "mods"):
+            choose_versions(index, ("sample",), "26.3")
+
+    def test_refuses_unapproved_mirror_host(self):
+        index = self.make_index()
+        index["mirror_base"] = "https://evil.example/mods"
+        with self.assertRaisesRegex(ValueError, "unapproved registry mirror"):
+            choose_versions(index, ("sample",), "26.3")
+
+    def test_refuses_non_hmod_filename_or_bad_digest(self):
+        for key, value in (("file", "sample.zip"), ("sha256", "short")):
+            index = self.make_index()
+            index["mods"][0][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                choose_versions(index, ("sample",), "26.3")
 
     def test_bundle_rejects_windows_reserved_paths(self):
         data, expected = self.make_bundle((("CON.txt", b"reserved"),))
@@ -199,37 +154,36 @@ class RegistryModSelectionTests(unittest.TestCase):
                     validate_bundle(data, expected)
 
     def test_bundle_manifest_must_match_registry(self):
+        data, expected = self.make_bundle()
+        validate_bundle(data, expected)
+        for key, value in (("version", "9.9.9"), ("id", "other"), ("game", "26.4")):
+            bad = dict(expected, **{key: value})
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "does not match"):
+                validate_bundle(data, bad)
+
+    def test_bundle_requires_root_source_manifest(self):
         payload = io.BytesIO()
         with zipfile.ZipFile(payload, "w") as archive:
-            archive.writestr("horizon-native.json", json.dumps({
-                "id": "sample", "version": "1.2.0", "game": "26.3"
-            }))
-            archive.writestr("mixins/sample/horizon-mixin.toml", '[mod]\nid = "sample"\n')
+            archive.writestr("nested/horizon-mod.toml", 'id = "sample"\nversion = "1.2.0"\n')
         data = payload.getvalue()
         expected = {
-            "id": "sample",
-            "version": "1.2.0",
-            "game": "26.3",
-            "size": len(data),
-            "sha256": hashlib.sha256(data).hexdigest(),
+            "id": "sample", "version": "1.2.0", "game": "26.3",
+            "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
         }
-        validate_bundle(data, expected)
-        expected["version"] = "9.9.9"
-        with self.assertRaisesRegex(ValueError, "does not match"):
+        with self.assertRaisesRegex(ValueError, "root horizon-mod.toml"):
             validate_bundle(data, expected)
-
 
     def test_report_is_published_through_safe_writer(self):
         data, expected = self.make_bundle()
         item = dict(
             expected,
-            url="https://cdn.example/sample.hnmod",
-            file="sample.hnmod",
+            url="https://dl.playhorizon.dev/mods/releases/sample-1.2.0/sample-1.2.0.hmod",
+            file="sample-1.2.0.hmod",
         )
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
             report = root / "registry-mods.json"
-            with patch.object(download_registry_mods, "fetch_json", side_effect=[{}, {}, {"updated_at": "2026-11-08"}]), patch.object(
+            with patch.object(download_registry_mods, "fetch_json", return_value={}), patch.object(
                 download_registry_mods, "choose_versions", return_value=([item], [])
             ), patch.object(
                 download_registry_mods, "fetch_bytes", return_value=data
@@ -243,8 +197,6 @@ class RegistryModSelectionTests(unittest.TestCase):
                     )
             writer.assert_called_once()
             self.assertEqual(writer.call_args[0][0], report)
-if __name__ == "__main__":
-    unittest.main()
 
 
 class RegistryDownloadBoundaryTests(unittest.TestCase):
@@ -269,17 +221,24 @@ class RegistryDownloadBoundaryTests(unittest.TestCase):
     def test_rejects_unapproved_redirect_host(self):
         with patch("scripts.download_registry_mods.open_url", return_value=self.fake_response("https://evil.example/file")):
             with self.assertRaisesRegex(ValueError, "unapproved download URL"):
-                fetch_bytes("https://github.com/owner/repo/releases/download/v1/file")
+                fetch_bytes("https://dl.playhorizon.dev/mods/releases/sample-1.2.0/sample-1.2.0.hmod")
 
     def test_rejects_credentials_and_non_default_port(self):
         for url in (
-            "https://user@github.com/file",
-            "https://github.com:8443/file",
+            "https://user@dl.playhorizon.dev/file",
+            "https://dl.playhorizon.dev:8443/file",
         ):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 fetch_bytes(url)
 
-    def test_accepts_asset_cdn_redirect(self):
-        self.assertIn("objects.githubusercontent.com", APPROVED_DOWNLOAD_HOSTS)
-        with patch("scripts.download_registry_mods.open_url", return_value=self.fake_response("https://objects.githubusercontent.com/file")):
-            self.assertEqual(fetch_bytes("https://github.com/owner/repo/releases/download/v1/file"), b"{}")
+    def test_accepts_mirror_host(self):
+        self.assertEqual(APPROVED_DOWNLOAD_HOSTS, frozenset({"dl.playhorizon.dev"}))
+        with patch("scripts.download_registry_mods.open_url", return_value=self.fake_response("https://dl.playhorizon.dev/file")):
+            self.assertEqual(
+                fetch_bytes("https://dl.playhorizon.dev/mods/releases/sample-1.2.0/sample-1.2.0.hmod"),
+                b"{}",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

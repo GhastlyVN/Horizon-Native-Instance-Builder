@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download the newest registry-reviewed .hnmods that passed Horizon's latest-Nightly health check."""
+"""Download the newest official registry .hmod source bundles for Horizon's pinned game build."""
 from __future__ import annotations
 
 import argparse
@@ -29,36 +29,27 @@ try:
 except ModuleNotFoundError:  # direct execution: python scripts/download_registry_mods.py
     from prepare import preflight_zip_stream, validate_zip_archive
 
-INDEX_URL = "https://horizon-rust.github.io/horizon-mods/index.json"
-HEALTH_URL = "https://github.com/horizon-rust/horizon-mods/releases/download/native-health/native-health.json"
-HEALTH_RELEASE_API = "https://api.github.com/repos/horizon-rust/horizon-mods/releases/tags/native-health"
+INDEX_URL = "https://dl.playhorizon.dev/mods/index.json"
 DEFAULT_IDS = (
-    "appleskin",
-    "hud_plus",
-    "fast_items",
-    "freecam",
-    "fullbright_horizon",
-    "jade",
-    "jei",
-    "zoom",
-    "enchantmenthints",
-    "inventory_profiles",
+    "appleskin_hzn",
+    "freecam_plus",
+    "inventory_blur",
+    "map_preview",
+    "durability",
+    "chattimestamps",
+    "dynamicfps",
+    "centered_crosshair",
+    "gamma",
+    "imfast",
 )
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_BUNDLE_MEMBER_BYTES = 64 * 1024 * 1024
 MAX_BUNDLE_TOTAL_BYTES = 256 * 1024 * 1024
 MAX_MANIFEST_BYTES = 1024 * 1024
-MAX_MIXIN_BYTES = 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
 
-APPROVED_DOWNLOAD_HOSTS = frozenset({
-    "api.github.com",
-    "github.com",
-    "horizon-rust.github.io",
-    "objects.githubusercontent.com",
-    "release-assets.githubusercontent.com",
-})
+APPROVED_DOWNLOAD_HOSTS = frozenset({"dl.playhorizon.dev"})
 
 
 def _validate_download_url(url: str) -> str:
@@ -100,99 +91,64 @@ def fetch_json(url: str) -> dict:
     return value
 
 
-def choose_versions(index: dict, health: dict, health_updated_at: str,
-                    ids: tuple[str, ...], game: str, horizon_commit: str) -> tuple[list[dict], list[dict]]:
-    if health.get("horizon") != horizon_commit:
-        raise ValueError(
-            "The official native-health report is for Horizon "
-            f"{health.get('horizon')!r}, not the selected Nightly {horizon_commit!r}. "
-            "Refusing to guess compatibility."
-        )
-    if not re.fullmatch(r"[0-9a-f]{40}", horizon_commit):
-        raise ValueError("Horizon commit must be a full 40-character SHA-1.")
-    health_date = health_updated_at[:10]
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", health_date):
-        raise ValueError("The native-health release has no valid updated_at date.")
+def choose_versions(index: dict, ids: tuple[str, ...], game: str) -> tuple[list[dict], list[dict]]:
+    mods = index.get("mods")
+    if not isinstance(mods, list) or not all(isinstance(mod, dict) for mod in mods):
+        raise ValueError("Registry index has no valid 'mods' array.")
+    by_id = {mod.get("id"): mod for mod in mods}
+    revoked = index.get("skipped_revoked", [])
+    if not isinstance(revoked, list):
+        raise ValueError("Registry skipped_revoked must be a list.")
+    revoked_ids = {item.get("id") if isinstance(item, dict) else item for item in revoked}
+    mirror_base = index.get("mirror_base")
+    if not isinstance(mirror_base, str):
+        raise ValueError("Registry index has no mirror_base URL.")
+    parsed_base = urllib.parse.urlparse(mirror_base)
+    if parsed_base.scheme != "https" or parsed_base.hostname not in APPROVED_DOWNLOAD_HOSTS:
+        raise ValueError(f"Refusing unapproved registry mirror: {mirror_base}")
 
-    projects = {p.get("id"): p for p in index.get("projects", []) if isinstance(p, dict)}
-    revoked = index.get("revoked", [])
-    if not isinstance(revoked, list) or not all(isinstance(r, dict) for r in revoked):
-        raise ValueError("Registry revocations must be a list of objects.")
-    revoked_ids = {r.get("id") for r in revoked if not r.get("sha256")}
-    revoked_hashes = {r.get("sha256") for r in revoked if r.get("sha256")}
-    broken = health.get("broken", {})
-    if not isinstance(broken, dict):
-        raise ValueError("Native-health broken map must be an object.")
     selected: list[dict] = []
     skipped: list[dict] = []
-
     for mod_id in ids:
-        project = projects.get(mod_id)
-        if not project or project.get("kind") != "native-mod":
-            raise ValueError(f"Registry project {mod_id!r} is missing or is not a native mod.")
+        mod = by_id.get(mod_id)
+        if not mod or mod.get("kind") != "native-mod":
+            raise ValueError(f"Registry mod {mod_id!r} is missing or is not a native mod.")
         if mod_id in revoked_ids:
-            skipped.append({"id": mod_id, "reason": "project revoked by the Horizon registry"})
+            skipped.append({"id": mod_id, "reason": "revoked by the Horizon registry"})
             continue
-        versions = project.get("versions")
-        if not isinstance(versions, list) or not versions:
-            raise ValueError(f"Registry project {mod_id!r} has no published versions.")
-        version = versions[0]  # The registry publishes newest first.
-        if version.get("game") != game:
+        version = mod.get("version")
+        if not isinstance(version, str) or not version:
+            raise ValueError(f"{mod_id}: registry entry has no version.")
+        if mod.get("game") != game:
             skipped.append({
                 "id": mod_id,
-                "version": version.get("version"),
-                "reason": f"latest release targets game {version.get('game')!r}, not {game}",
+                "version": version,
+                "reason": f"targets game {mod.get('game')!r}, not {game}",
             })
             continue
-        published = version.get("published")
-        if not isinstance(published, str) or published >= health_date:
-            raise ValueError(
-                f"{mod_id}: latest version {version.get('version')} was published on "
-                f"{published!r}, not demonstrably before the health report ({health_date})."
-            )
-        file_info = version.get("file")
-        if not isinstance(file_info, dict):
-            raise ValueError(f"{mod_id}: registry index has no structured file metadata.")
-        digest = file_info.get("sha256")
+        if mod.get("status") != "cached":
+            skipped.append({
+                "id": mod_id,
+                "version": version,
+                "reason": f"not cached on the mirror (status {mod.get('status')!r})",
+            })
+            continue
+        digest = mod.get("sha256")
         if not isinstance(digest, str) or not SHA256.fullmatch(digest):
             raise ValueError(f"{mod_id}: registry SHA-256 is missing or malformed.")
-        if digest in revoked_hashes:
-            skipped.append({"id": mod_id, "version": version.get("version"), "reason": "file revoked"})
-            continue
-
-        if mod_id in broken:
-            failure = broken[mod_id]
-            if not isinstance(failure, dict) or not isinstance(failure.get("version"), str):
-                raise ValueError(f"{mod_id}: invalid native-health broken record.")
-            if failure.get("version") != version.get("version"):
-                raise ValueError(
-                    f"{mod_id}: health report checked version {failure.get('version')!r}, "
-                    f"but registry now offers {version.get('version')!r}."
-                )
-            skipped.append({
-                "id": mod_id,
-                "version": version.get("version"),
-                "reason": f"official Nightly health check: {failure.get('code', 'broken')} "
-                          f"({failure.get('stage', 'unknown')})",
-                "detail": failure.get("message", ""),
-            })
-            continue
-
-        url = file_info.get("url")
-        parsed = urllib.parse.urlparse(url or "")
-        name = file_info.get("name") or urllib.parse.unquote(pathlib.PurePosixPath(parsed.path).name)
-        size = file_info.get("size")
-        if parsed.scheme != "https" or parsed.hostname != "github.com":
-            raise ValueError(f"{mod_id}: registry file URL is not an approved HTTPS GitHub URL.")
-        if not isinstance(name, str) or not name.endswith(".hnmod") or pathlib.PurePosixPath(name).name != name:
-            raise ValueError(f"{mod_id}: invalid .hnmod filename in registry.")
-        if size is not None and (not isinstance(size, int) or size <= 0 or size > MAX_FILE_BYTES):
+        name = mod.get("file")
+        if not isinstance(name, str) or not name.endswith(".hmod") or pathlib.PurePosixPath(name).name != name:
+            raise ValueError(f"{mod_id}: invalid .hmod filename in registry.")
+        size = mod.get("size")
+        if not isinstance(size, int) or size <= 0 or size > MAX_FILE_BYTES:
             raise ValueError(f"{mod_id}: invalid or oversized registry file.")
+        url = f"{mirror_base.rstrip('/')}/releases/{mod_id}-{version}/{name}"
+        _validate_download_url(url)
         selected.append({
             "id": mod_id,
-            "version": version.get("version"),
+            "version": version,
             "game": game,
-            "published": published,
+            "published": mod.get("published", ""),
             "file": name,
             "url": url,
             "size": size,
@@ -202,7 +158,7 @@ def choose_versions(index: dict, health: dict, health_updated_at: str,
 
 
 def validate_bundle(data: bytes, expected: dict) -> None:
-    """Validate a downloaded .hnmod with the shared path policy and bounded CRC streaming."""
+    """Validate a downloaded .hmod source bundle with the shared path policy."""
     mod_id = expected["id"]
     if len(data) > MAX_FILE_BYTES:
         raise ValueError(f"{mod_id}: archive exceeds the {MAX_FILE_BYTES}-byte safety limit.")
@@ -218,7 +174,7 @@ def validate_bundle(data: bytes, expected: dict) -> None:
 
     stream = io.BytesIO(data)
     try:
-        preflight_zip_stream(stream, f"{mod_id}.hnmod")
+        preflight_zip_stream(stream, f"{mod_id}.hmod")
         stream.seek(0)
         with zipfile.ZipFile(stream) as archive:
             _, names = validate_zip_archive(archive)
@@ -232,28 +188,12 @@ def validate_bundle(data: bytes, expected: dict) -> None:
 
             manifests = [
                 name for name, info in members.items()
-                if not is_directory(info)
-                and pathlib.PurePosixPath(name).name == "horizon-native.json"
+                if not is_directory(info) and name == "horizon-mod.toml"
             ]
-            mixins = [
-                name for name, info in members.items()
-                if not is_directory(info)
-                and pathlib.PurePosixPath(name).name == "horizon-mixin.toml"
-            ]
-            if len(manifests) != 1 or len(mixins) != 1:
-                raise ValueError(
-                    f"{mod_id}: expected one native manifest and one mixin manifest."
-                )
+            if len(manifests) != 1:
+                raise ValueError(f"{mod_id}: expected one root horizon-mod.toml.")
+            manifest_name = manifests[0]
 
-            manifest_name, mixin_name = manifests[0], mixins[0]
-            captured = {
-                manifest_name: bytearray(),
-                mixin_name: bytearray(),
-            }
-            metadata_limits = {
-                manifest_name: MAX_MANIFEST_BYTES,
-                mixin_name: MAX_MIXIN_BYTES,
-            }
             total_declared = 0
             for name, info in members.items():
                 if is_directory(info):
@@ -268,11 +208,10 @@ def validate_bundle(data: bytes, expected: dict) -> None:
                         f"{mod_id}: bundle exceeds the total uncompressed size limit "
                         f"({MAX_BUNDLE_TOTAL_BYTES} bytes)."
                     )
-                if name in metadata_limits and info.file_size > metadata_limits[name]:
-                    raise ValueError(
-                        f"{mod_id}: metadata file exceeds its size limit: {name}"
-                    )
+                if name == manifest_name and info.file_size > MAX_MANIFEST_BYTES:
+                    raise ValueError(f"{mod_id}: metadata file exceeds its size limit: {name}")
 
+            manifest_bytes = bytearray()
             total_actual = 0
             for name, info in members.items():
                 if is_directory(info):
@@ -294,24 +233,24 @@ def validate_bundle(data: bytes, expected: dict) -> None:
                                 f"{mod_id}: bundle expanded beyond the total size limit "
                                 f"({MAX_BUNDLE_TOTAL_BYTES} bytes)."
                             )
-                        if name in captured:
-                            captured[name].extend(chunk)
+                        if name == manifest_name:
+                            manifest_bytes.extend(chunk)
                 if member_bytes != info.file_size:
                     raise ValueError(
                         f"{mod_id}: ZIP member size does not match its declaration: {name}"
                     )
 
             try:
-                manifest = json.loads(bytes(captured[manifest_name]).decode("utf-8"))
-                tomllib.loads(bytes(captured[mixin_name]).decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError, tomllib.TOMLDecodeError) as error:
-                raise ValueError(f"{mod_id}: invalid native manifest or mixin config: {error}") from error
-            if not isinstance(manifest, dict):
-                raise ValueError(f"{mod_id}: native manifest must be a JSON object.")
+                manifest = tomllib.loads(manifest_bytes.decode("utf-8"))
+            except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+                raise ValueError(f"{mod_id}: invalid horizon-mod.toml: {error}") from error
+            native = manifest.get("native") if isinstance(manifest, dict) else None
             if (
-                manifest.get("id") != expected["id"]
+                not isinstance(manifest, dict)
+                or manifest.get("id") != expected["id"]
                 or manifest.get("version") != expected["version"]
-                or manifest.get("game") != expected["game"]
+                or not isinstance(native, dict)
+                or native.get("game") != expected["game"]
             ):
                 raise ValueError(f"{mod_id}: archive manifest does not match registry metadata.")
     except zipfile.BadZipFile as error:
@@ -320,13 +259,9 @@ def validate_bundle(data: bytes, expected: dict) -> None:
 
 def download_registry_mods(output: pathlib.Path, report_path: pathlib.Path,
                            ids: tuple[str, ...], game: str, horizon_commit: str,
-                           index_url: str = INDEX_URL, health_url: str = HEALTH_URL,
-                           health_release_api: str = HEALTH_RELEASE_API) -> dict:
+                           index_url: str = INDEX_URL) -> dict:
     index = fetch_json(index_url)
-    health = fetch_json(health_url)
-    release = fetch_json(health_release_api)
-    updated_at = release.get("updated_at", "")
-    selected, skipped = choose_versions(index, health, updated_at, ids, game, horizon_commit)
+    selected, skipped = choose_versions(index, ids, game)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="horizon-registry-mods-", dir=output.parent) as temp:
@@ -354,8 +289,8 @@ def download_registry_mods(output: pathlib.Path, report_path: pathlib.Path,
     result = {
         "schema": 1,
         "source": "Horizon official mod registry",
+        "registry_generated_at": index.get("generated_at", ""),
         "horizon_commit": horizon_commit,
-        "health_report_updated_at": updated_at,
         "game": game,
         "selected": downloaded,
         "skipped": skipped,
