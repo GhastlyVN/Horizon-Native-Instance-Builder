@@ -8,7 +8,7 @@ Build a Windows or Linux Horizon client with the newest official registry native
 
 1. Validates `input/instance/instance.zip` as Horizon instance data (worlds, settings and player data), not as a Java launcher installation.
 2. Resolves the immutable commit behind the current Horizon Nightly release on GitHub (`horizon-rust/horizon`).
-3. Reads the official Horizon mod registry (`dl.playhorizon.dev/mods/index.json`) and selects mods pinned to the same game build.
+3. Reads the official Horizon mod registry (`horizon-rust.github.io/horizon-mods/index.json`) and selects mods pinned to the same game build.
 4. Downloads the newest compatible registry `.hmod` source bundles and verifies their SHA-256 and `horizon-mod.toml`.
 5. Downloads the Mojang runtime resources Horizon needs, installs the Nightly base, and builds the selected `.hmod` bundles with Horizon's own native-build command.
 6. Refuses mixed-revision builds and refuses to publish a core-only binary as a modded build.

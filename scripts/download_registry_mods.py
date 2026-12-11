@@ -29,7 +29,7 @@ try:
 except ModuleNotFoundError:  # direct execution: python scripts/download_registry_mods.py
     from prepare import preflight_zip_stream, validate_zip_archive
 
-INDEX_URL = "https://dl.playhorizon.dev/mods/index.json"
+INDEX_URL = "https://horizon-rust.github.io/horizon-mods/index.json"
 DEFAULT_IDS = (
     "appleskin_hzn",
     "freecam_plus",
@@ -49,7 +49,14 @@ MAX_BUNDLE_TOTAL_BYTES = 256 * 1024 * 1024
 MAX_MANIFEST_BYTES = 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
 
-APPROVED_DOWNLOAD_HOSTS = frozenset({"dl.playhorizon.dev"})
+# The registry index is served from GitHub Pages and its bundles from GitHub
+# Releases, whose asset downloads redirect to GitHub's asset CDN.
+APPROVED_DOWNLOAD_HOSTS = frozenset({
+    "horizon-rust.github.io",
+    "github.com",
+    "release-assets.githubusercontent.com",
+    "objects.githubusercontent.com",
+})
 
 
 def _validate_download_url(url: str) -> str:
@@ -92,63 +99,72 @@ def fetch_json(url: str) -> dict:
 
 
 def choose_versions(index: dict, ids: tuple[str, ...], game: str) -> tuple[list[dict], list[dict]]:
-    mods = index.get("mods")
-    if not isinstance(mods, list) or not all(isinstance(mod, dict) for mod in mods):
-        raise ValueError("Registry index has no valid 'mods' array.")
-    by_id = {mod.get("id"): mod for mod in mods}
-    revoked = index.get("skipped_revoked", [])
+    if index.get("schema") != 1:
+        raise ValueError("Registry index has an unsupported schema.")
+    projects = index.get("projects")
+    if not isinstance(projects, list) or not all(isinstance(project, dict) for project in projects):
+        raise ValueError("Registry index has no valid 'projects' array.")
+    by_id = {project.get("id"): project for project in projects}
+    revoked = index.get("revoked", [])
     if not isinstance(revoked, list):
-        raise ValueError("Registry skipped_revoked must be a list.")
-    revoked_ids = {item.get("id") if isinstance(item, dict) else item for item in revoked}
-    mirror_base = index.get("mirror_base")
-    if not isinstance(mirror_base, str):
-        raise ValueError("Registry index has no mirror_base URL.")
-    parsed_base = urllib.parse.urlparse(mirror_base)
-    if parsed_base.scheme != "https" or parsed_base.hostname not in APPROVED_DOWNLOAD_HOSTS:
-        raise ValueError(f"Refusing unapproved registry mirror: {mirror_base}")
+        raise ValueError("Registry revoked list must be a list.")
+    revoked_ids = set()
+    revoked_digests = set()
+    for item in revoked:
+        if isinstance(item, str):
+            revoked_ids.add(item)
+        elif isinstance(item, dict):
+            if item.get("sha256"):
+                revoked_digests.add(item["sha256"])
+            else:
+                revoked_ids.add(item.get("id"))
 
     selected: list[dict] = []
     skipped: list[dict] = []
     for mod_id in ids:
-        mod = by_id.get(mod_id)
-        if not mod or mod.get("kind") != "native-mod":
+        project = by_id.get(mod_id)
+        if not project or project.get("kind") != "native-mod":
             raise ValueError(f"Registry mod {mod_id!r} is missing or is not a native mod.")
         if mod_id in revoked_ids:
             skipped.append({"id": mod_id, "reason": "revoked by the Horizon registry"})
             continue
-        version = mod.get("version")
-        if not isinstance(version, str) or not version:
+        versions = [version for version in project.get("versions", [])
+                    if isinstance(version, dict) and isinstance(version.get("file"), dict)]
+        matching = [version for version in versions if version.get("game") == game]
+        if not matching:
+            games = sorted({str(version.get("game")) for version in versions})
+            skipped.append({
+                "id": mod_id,
+                "reason": f"targets game {games!r}, not {game}",
+            })
+            continue
+        version = max(matching, key=lambda item: str(item.get("published", "")))
+        number = version.get("version")
+        if not isinstance(number, str) or not number:
             raise ValueError(f"{mod_id}: registry entry has no version.")
-        if mod.get("game") != game:
-            skipped.append({
-                "id": mod_id,
-                "version": version,
-                "reason": f"targets game {mod.get('game')!r}, not {game}",
-            })
-            continue
-        if mod.get("status") != "cached":
-            skipped.append({
-                "id": mod_id,
-                "version": version,
-                "reason": f"not cached on the mirror (status {mod.get('status')!r})",
-            })
-            continue
-        digest = mod.get("sha256")
+        file = version["file"]
+        digest = file.get("sha256")
         if not isinstance(digest, str) or not SHA256.fullmatch(digest):
             raise ValueError(f"{mod_id}: registry SHA-256 is missing or malformed.")
-        name = mod.get("file")
+        if digest in revoked_digests:
+            skipped.append({"id": mod_id, "version": number,
+                            "reason": "revoked by the Horizon registry"})
+            continue
+        name = file.get("name")
         if not isinstance(name, str) or not name.endswith(".hmod") or pathlib.PurePosixPath(name).name != name:
             raise ValueError(f"{mod_id}: invalid .hmod filename in registry.")
-        size = mod.get("size")
+        size = file.get("size")
         if not isinstance(size, int) or size <= 0 or size > MAX_FILE_BYTES:
             raise ValueError(f"{mod_id}: invalid or oversized registry file.")
-        url = f"{mirror_base.rstrip('/')}/releases/{mod_id}-{version}/{name}"
+        url = file.get("url")
+        if not isinstance(url, str):
+            raise ValueError(f"{mod_id}: registry entry has no download URL.")
         _validate_download_url(url)
         selected.append({
             "id": mod_id,
-            "version": version,
+            "version": number,
             "game": game,
-            "published": mod.get("published", ""),
+            "published": version.get("published", ""),
             "file": name,
             "url": url,
             "size": size,
@@ -289,7 +305,7 @@ def download_registry_mods(output: pathlib.Path, report_path: pathlib.Path,
     result = {
         "schema": 1,
         "source": "Horizon official mod registry",
-        "registry_generated_at": index.get("generated_at", ""),
+        "registry_generated_at": index.get("generated", ""),
         "horizon_commit": horizon_commit,
         "game": game,
         "selected": downloaded,

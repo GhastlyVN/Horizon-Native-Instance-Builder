@@ -15,7 +15,7 @@ Backup Horizon đặt tại:
 
 ## 2. Bộ mod
 
-Workflow tải phiên bản registry mới nhất từ `dl.playhorizon.dev`, kiểm tra SHA-256 và `horizon-mod.toml` của từng gói `.hmod`.
+Workflow tải phiên bản registry mới nhất từ `horizon-rust.github.io/horizon-mods`, kiểm tra SHA-256 và `horizon-mod.toml` của từng gói `.hmod`.
 
 Danh sách mod đang yêu cầu:
 

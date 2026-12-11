@@ -41,45 +41,64 @@ class RegistryModSelectionTests(unittest.TestCase):
 
     def make_index(self):
         return {
-            "mirror_base": "https://dl.playhorizon.dev/mods",
-            "skipped_revoked": [],
-            "mods": [{
+            "schema": 1,
+            "generated": "2026-12-11T00:00:00Z",
+            "revoked": [],
+            "projects": [{
                 "id": "sample",
                 "kind": "native-mod",
-                "version": "1.2.0",
-                "published": "2026-11-08",
-                "game": "26.3",
-                "file": "sample-1.2.0.hmod",
-                "size": 100,
-                "sha256": "a" * 64,
-                "status": "cached",
+                "versions": [{
+                    "version": "1.2.0",
+                    "published": "2026-11-08",
+                    "game": "26.3",
+                    "api": "native-1/" + "b" * 40 + "/" + "c" * 40,
+                    "file": {
+                        "name": "sample-1.2.0.hmod",
+                        "url": "https://github.com/horizon-rust/horizon-mods/"
+                               "releases/download/sample-1.2.0/sample-1.2.0.hmod",
+                        "size": 100,
+                        "sha256": "a" * 64,
+                    },
+                }],
             }],
         }
 
-    def test_selects_compatible_cached_mod(self):
+    def test_selects_compatible_mod(self):
         selected, skipped = choose_versions(self.make_index(), ("sample",), "26.3")
         self.assertEqual([item["version"] for item in selected], ["1.2.0"])
         self.assertEqual(skipped, [])
         self.assertEqual(
             selected[0]["url"],
-            "https://dl.playhorizon.dev/mods/releases/sample-1.2.0/sample-1.2.0.hmod",
+            "https://github.com/horizon-rust/horizon-mods/releases/download/"
+            "sample-1.2.0/sample-1.2.0.hmod",
         )
+
+    def test_selects_newest_published_version(self):
+        index = self.make_index()
+        versions = index["projects"][0]["versions"]
+        newest = json.loads(json.dumps(versions[0]))
+        newest["version"] = "1.3.0"
+        newest["published"] = "2026-12-01"
+        newest["file"]["name"] = "sample-1.3.0.hmod"
+        versions.append(newest)
+        selected, _ = choose_versions(index, ("sample",), "26.3")
+        self.assertEqual([item["version"] for item in selected], ["1.3.0"])
 
     def test_skips_mod_for_another_game(self):
         selected, skipped = choose_versions(self.make_index(), ("sample",), "26.4")
         self.assertEqual(selected, [])
         self.assertIn("targets game", skipped[0]["reason"])
 
-    def test_skips_mod_not_cached_on_mirror(self):
+    def test_skips_version_revoked_by_digest(self):
         index = self.make_index()
-        index["mods"][0]["status"] = "missing"
+        index["revoked"] = [{"id": "sample", "sha256": "a" * 64, "reason": "pulled"}]
         selected, skipped = choose_versions(index, ("sample",), "26.3")
         self.assertEqual(selected, [])
-        self.assertIn("not cached", skipped[0]["reason"])
+        self.assertIn("revoked", skipped[0]["reason"])
 
     def test_skips_revoked_mod(self):
         index = self.make_index()
-        index["skipped_revoked"] = ["sample"]
+        index["revoked"] = ["sample"]
         selected, skipped = choose_versions(index, ("sample",), "26.3")
         self.assertEqual(selected, [])
         self.assertIn("revoked", skipped[0]["reason"])
@@ -87,23 +106,33 @@ class RegistryModSelectionTests(unittest.TestCase):
     def test_refuses_unknown_or_non_native_mod(self):
         with self.assertRaisesRegex(ValueError, "missing or is not a native mod"):
             choose_versions(self.make_index(), ("other",), "26.3")
-
-    def test_refuses_malformed_mods_array(self):
         index = self.make_index()
-        index["mods"] = {"sample": {}}
-        with self.assertRaisesRegex(ValueError, "mods"):
+        index["projects"][0]["kind"] = "mod"
+        with self.assertRaisesRegex(ValueError, "missing or is not a native mod"):
             choose_versions(index, ("sample",), "26.3")
 
-    def test_refuses_unapproved_mirror_host(self):
+    def test_refuses_malformed_projects_array(self):
         index = self.make_index()
-        index["mirror_base"] = "https://evil.example/mods"
-        with self.assertRaisesRegex(ValueError, "unapproved registry mirror"):
+        index["projects"] = {"sample": {}}
+        with self.assertRaisesRegex(ValueError, "projects"):
+            choose_versions(index, ("sample",), "26.3")
+
+    def test_refuses_unsupported_schema(self):
+        index = self.make_index()
+        index["schema"] = 2
+        with self.assertRaisesRegex(ValueError, "schema"):
+            choose_versions(index, ("sample",), "26.3")
+
+    def test_refuses_unapproved_download_host(self):
+        index = self.make_index()
+        index["projects"][0]["versions"][0]["file"]["url"] = "https://evil.example/sample.hmod"
+        with self.assertRaisesRegex(ValueError, "unapproved download URL"):
             choose_versions(index, ("sample",), "26.3")
 
     def test_refuses_non_hmod_filename_or_bad_digest(self):
-        for key, value in (("file", "sample.zip"), ("sha256", "short")):
+        for key, value in (("name", "sample.zip"), ("sha256", "short")):
             index = self.make_index()
-            index["mods"][0][key] = value
+            index["projects"][0]["versions"][0]["file"][key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 choose_versions(index, ("sample",), "26.3")
 
@@ -177,7 +206,8 @@ class RegistryModSelectionTests(unittest.TestCase):
         data, expected = self.make_bundle()
         item = dict(
             expected,
-            url="https://dl.playhorizon.dev/mods/releases/sample-1.2.0/sample-1.2.0.hmod",
+            url="https://github.com/horizon-rust/horizon-mods/releases/download/"
+                "sample-1.2.0/sample-1.2.0.hmod",
             file="sample-1.2.0.hmod",
         )
         with tempfile.TemporaryDirectory() as temp:
@@ -221,21 +251,26 @@ class RegistryDownloadBoundaryTests(unittest.TestCase):
     def test_rejects_unapproved_redirect_host(self):
         with patch("scripts.download_registry_mods.open_url", return_value=self.fake_response("https://evil.example/file")):
             with self.assertRaisesRegex(ValueError, "unapproved download URL"):
-                fetch_bytes("https://dl.playhorizon.dev/mods/releases/sample-1.2.0/sample-1.2.0.hmod")
+                fetch_bytes("https://github.com/horizon-rust/horizon-mods/releases/download/sample-1.2.0/sample-1.2.0.hmod")
 
     def test_rejects_credentials_and_non_default_port(self):
         for url in (
-            "https://user@dl.playhorizon.dev/file",
-            "https://dl.playhorizon.dev:8443/file",
+            "https://user@github.com/file",
+            "https://github.com:8443/file",
         ):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 fetch_bytes(url)
 
-    def test_accepts_mirror_host(self):
-        self.assertEqual(APPROVED_DOWNLOAD_HOSTS, frozenset({"dl.playhorizon.dev"}))
-        with patch("scripts.download_registry_mods.open_url", return_value=self.fake_response("https://dl.playhorizon.dev/file")):
+    def test_accepts_registry_hosts(self):
+        self.assertEqual(APPROVED_DOWNLOAD_HOSTS, frozenset({
+            "horizon-rust.github.io",
+            "github.com",
+            "release-assets.githubusercontent.com",
+            "objects.githubusercontent.com",
+        }))
+        with patch("scripts.download_registry_mods.open_url", return_value=self.fake_response("https://release-assets.githubusercontent.com/file")):
             self.assertEqual(
-                fetch_bytes("https://dl.playhorizon.dev/mods/releases/sample-1.2.0/sample-1.2.0.hmod"),
+                fetch_bytes("https://github.com/horizon-rust/horizon-mods/releases/download/sample-1.2.0/sample-1.2.0.hmod"),
                 b"{}",
             )
 

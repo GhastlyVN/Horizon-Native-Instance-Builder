@@ -25,7 +25,7 @@ on:
         default: ""
         type: string
       include_native_mods:
-        description: "Build only mods verified for the exact selected Horizon commit"
+        description: "Build native mods from the registry's newest bundles for the selected game build"
         required: true
         default: true
         type: boolean
@@ -132,7 +132,7 @@ jobs:
             exit 1
           fi
           python scripts/resolve_horizon_revision.py --repository "$HORIZON_SOURCE_REPOSITORY" --ref "$HORIZON_REF" --output build-report/horizon-commit.txt --report build-report/horizon-nightly.json
-      - name: Download newest registry mods verified on the selected Nightly
+      - name: Download newest registry mods for the selected game build
         if: ${{ inputs.include_native_mods != false }}
         run: python scripts/download_registry_mods.py --game 26.3 --horizon-commit "$(cat build-report/horizon-commit.txt)" --output input/mods-latest --report build-report/registry-mods.json
       - name: Prepare an explicit core-only build when native mods are disabled

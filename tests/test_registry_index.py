@@ -4,6 +4,8 @@ import pathlib
 import unittest
 from urllib.parse import urlparse
 
+from scripts.download_registry_mods import APPROVED_DOWNLOAD_HOSTS
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 INDEX = ROOT / "registry/mods-index.json"
 MODS = ROOT / "registry/mods"
@@ -25,7 +27,7 @@ class RegistryIndexIntegrityTests(unittest.TestCase):
                 self.assertEqual(row["game"], index["game"])
                 self.assertTrue(row["file"].endswith(".hmod"))
                 url = urlparse(row["url"])
-                self.assertEqual((url.scheme, url.netloc), ("https", "dl.playhorizon.dev"))
+                self.assertIn(url.netloc, APPROVED_DOWNLOAD_HOSTS)
                 self.assertEqual(pathlib.PurePosixPath(url.path).name, row["file"])
 
     def test_no_legacy_hnmod_bundles_remain(self):

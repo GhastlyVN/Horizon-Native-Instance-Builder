@@ -1,17 +1,17 @@
 {
   "game": "26.3",
   "horizon_commit": "f1bb66f353cf67f2aa4665293fc75c8d91186fc7",
-  "registry_generated_at": "2026-11-29 19:41 UTC",
+  "registry_generated_at": "2026-12-11T11:56:51Z",
   "schema": 1,
   "selected": [
     {
-      "file": "appleskin_hzn-0.2.0.hmod",
+      "file": "appleskin_hzn-0.2.1.hmod",
       "game": "26.3",
       "id": "appleskin_hzn",
-      "sha256": "e3d367acdd4de948dad3385b781d7c284d8a6989edd42a32be1dab22643b3c62",
-      "size": 12351,
-      "url": "https://dl.playhorizon.dev/mods/releases/appleskin_hzn-0.2.0/appleskin_hzn-0.2.0.hmod",
-      "version": "0.2.0"
+      "sha256": "c38bfd39127527e9cf6117392613b488ad7e53b41372d0018701001f82503057",
+      "size": 12756,
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/appleskin_hzn-0.2.1/appleskin_hzn-0.2.1.hmod",
+      "version": "0.2.1"
     },
     {
       "file": "freecam_plus-2.0.1.hmod",
@@ -19,7 +19,7 @@
       "id": "freecam_plus",
       "sha256": "dbf6836c3911945342c28787423dd764e6e0a2454fdf31edae8162b01bcbcf4a",
       "size": 10153,
-      "url": "https://dl.playhorizon.dev/mods/releases/freecam_plus-2.0.1/freecam_plus-2.0.1.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/freecam_plus-2.0.1/freecam_plus-2.0.1.hmod",
       "version": "2.0.1"
     },
     {
@@ -28,44 +28,44 @@
       "id": "inventory_blur",
       "sha256": "b1ec82e02c02672576b707bf46f0280c21d0205f161273fdae44d1606e483789",
       "size": 11795,
-      "url": "https://dl.playhorizon.dev/mods/releases/inventory_blur-1.0.0/inventory_blur-1.0.0.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/inventory_blur-1.0.0/inventory_blur-1.0.0.hmod",
       "version": "1.0.0"
     },
     {
-      "file": "map_preview-2.0.7.hmod",
+      "file": "map_preview-2.0.8.hmod",
       "game": "26.3",
       "id": "map_preview",
-      "sha256": "6e1099ac35460a4ac122c805e488b5843634fe9598f6ab430a814f942c0e368e",
-      "size": 42604,
-      "url": "https://dl.playhorizon.dev/mods/releases/map_preview-2.0.7/map_preview-2.0.7.hmod",
-      "version": "2.0.7"
+      "sha256": "d0db591d7909d3ccc9da9b695b15bd0476b9394bc1848acc98740c938ab9ba5a",
+      "size": 42654,
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/map_preview-2.0.8/map_preview-2.0.8.hmod",
+      "version": "2.0.8"
     },
     {
-      "file": "durability-0.2.1.hmod",
+      "file": "durability-0.2.2.hmod",
       "game": "26.3",
       "id": "durability",
-      "sha256": "b70cbea3c1ecb2c31ba4823c4881cf1f93e6ba2fa517306dfa444687e6fb69a7",
-      "size": 11020,
-      "url": "https://dl.playhorizon.dev/mods/releases/durability-0.2.1/durability-0.2.1.hmod",
-      "version": "0.2.1"
+      "sha256": "58095f27278f2a5712302b83f2518d61f8df53b85362077b97397523a7900b25",
+      "size": 11923,
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/durability-0.2.2/durability-0.2.2.hmod",
+      "version": "0.2.2"
     },
     {
-      "file": "chattimestamps-0.2.0.hmod",
+      "file": "chattimestamps-0.2.1.hmod",
       "game": "26.3",
       "id": "chattimestamps",
-      "sha256": "8941f9b1c78d500ab1580740e8635607c27b77727d1f16147ec88c676467945f",
-      "size": 12682,
-      "url": "https://dl.playhorizon.dev/mods/releases/chattimestamps-0.2.0/chattimestamps-0.2.0.hmod",
-      "version": "0.2.0"
+      "sha256": "5100dab16ce4b4e586cfd926f707b96a3e61018b1829f91fe2bf4db4efd99ccd",
+      "size": 12743,
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/chattimestamps-0.2.1/chattimestamps-0.2.1.hmod",
+      "version": "0.2.1"
     },
     {
-      "file": "dynamicfps-0.2.1.hmod",
+      "file": "dynamicfps-0.2.2.hmod",
       "game": "26.3",
       "id": "dynamicfps",
-      "sha256": "31d4e99f35b1644740d2caf75a7864b917d4a52863b7d908a3c9351a82ce4e7b",
-      "size": 8432,
-      "url": "https://dl.playhorizon.dev/mods/releases/dynamicfps-0.2.1/dynamicfps-0.2.1.hmod",
-      "version": "0.2.1"
+      "sha256": "4333e46f2c2ba8a3884f88a2ad66b52639168e9f5f908ef7a77c2098ef3958a7",
+      "size": 8962,
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/dynamicfps-0.2.2/dynamicfps-0.2.2.hmod",
+      "version": "0.2.2"
     },
     {
       "file": "centered_crosshair-1.0.0.hmod",
@@ -73,7 +73,7 @@
       "id": "centered_crosshair",
       "sha256": "c7c6aa26408385c927598b4f6ccb42cc9d431907c28e83d07ad380cd325ac156",
       "size": 8545,
-      "url": "https://dl.playhorizon.dev/mods/releases/centered_crosshair-1.0.0/centered_crosshair-1.0.0.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/centered_crosshair-1.0.0/centered_crosshair-1.0.0.hmod",
       "version": "1.0.0"
     },
     {
@@ -82,7 +82,7 @@
       "id": "gamma",
       "sha256": "b8dc1cffaca740f80e6768fa289702a4f24d5a3dbdb2c608c79171c9d72fc2be",
       "size": 6821,
-      "url": "https://dl.playhorizon.dev/mods/releases/gamma-1.0.2/gamma-1.0.2.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/gamma-1.0.2/gamma-1.0.2.hmod",
       "version": "1.0.2"
     },
     {
@@ -91,7 +91,7 @@
       "id": "imfast",
       "sha256": "3132ed18ca60e573bbb0d8702c17c78042fcc6287ffca5935e23d5da4c10e732",
       "size": 8129,
-      "url": "https://dl.playhorizon.dev/mods/releases/imfast-0.2.1/imfast.hmod",
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/imfast-0.2.1/imfast.hmod",
       "version": "0.2.1"
     }
   ],

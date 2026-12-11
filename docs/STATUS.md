@@ -9,7 +9,7 @@ Implemented in the workflow:
 - The Minecraft archive is extracted safely and its game directory is passed to Horizon's prepare --minecraft.
 - Supplied `.hmod` source bundles are validated for a root `horizon-mod.toml` with a `[native]` table; legacy `.hnmod` audit bundles are still accepted for inspection. An empty mod folder is valid for a core-only build.
 - Each `.hmod` archive is safely extracted into the directory layout expected by Horizon's native-mod scanner, retaining archive traversal and unsafe-path checks.
-- Registry mods are selected from `dl.playhorizon.dev/mods/index.json` and pinned to the same game build as the selected Nightly; the registry no longer publishes a per-commit native-health report.
+- Registry mods are selected from `horizon-rust.github.io/horizon-mods/index.json` and pinned to the same game build as the selected Nightly; the registry no longer publishes a per-commit native-health report.
 - SHA-256 input manifest is generated.
 - The workflow resolves the selected Horizon ref once before parallel jobs and checks out that same immutable commit on Linux and Windows.
 - A final verification job validates the Linux ELF x86_64 and Windows PE AMD64 executable headers, hashes both stable binaries, and rejects mismatched Horizon commit reports.
