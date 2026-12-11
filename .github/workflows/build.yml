@@ -245,7 +245,12 @@ jobs:
         shell: bash
         run: |
           mkdir -p input/minecraft
-          python scripts/download_minecraft.py --version "$VERSION" --expected-version "$EXPECTED_VERSION" --output input/minecraft/minecraft.zip
+          VERSION_JSON_SHA1="$(python -c 'import json; mc=json.load(open("horizon-src/research-lock.json", encoding="utf-8"))["minecraft"]; print((mc.get("accepted_manifest_sha1") or [""])[0])')"
+          PIN_ARGS=()
+          if [[ -n "$VERSION_JSON_SHA1" ]]; then
+            PIN_ARGS=(--version-json-sha1 "$VERSION_JSON_SHA1")
+          fi
+          python scripts/download_minecraft.py --version "$VERSION" --expected-version "$EXPECTED_VERSION" "${PIN_ARGS[@]}" --output input/minecraft/minecraft.zip
       - name: Download Minecraft game ZIP from legacy Release (optional)
         if: ${{ inputs.minecraft_release_tag != '' }}
         env:
