@@ -15,12 +15,12 @@ on:
   workflow_dispatch:
     inputs:
       horizon_ref:
-        description: "Nightly tag in the selected Horizon GitLab repository (nightly selects the newest)"
+        description: "Nightly tag in the selected Horizon repository (nightly selects the newest)"
         required: true
         default: "nightly"
         type: string
       horizon_source_repository:
-        description: "GitLab project to resolve the Nightly from; blank = upstream horizon-rust/horizon, otherwise OWNER/REPO"
+        description: "Repository to resolve the Nightly from; blank = upstream horizon-rust/horizon, otherwise OWNER/REPO"
         required: false
         default: ""
         type: string
@@ -213,7 +213,7 @@ jobs:
             echo "::error::The resolved Horizon Nightly source repository is not OWNER/REPO."
             exit 1
           fi
-          git clone --filter=blob:none --no-checkout "https://gitlab.com/${HORIZON_SOURCE_REPOSITORY}.git" horizon-src
+          git clone --filter=blob:none --no-checkout "https://github.com/${HORIZON_SOURCE_REPOSITORY}.git" horizon-src
           git -C horizon-src fetch --depth=1 origin "$HORIZON_COMMIT"
           git -C horizon-src checkout --detach FETCH_HEAD
           ACTUAL_COMMIT="$(git -C horizon-src rev-parse HEAD)"

@@ -7,7 +7,7 @@ Build a Windows or Linux Horizon client with the newest official registry native
 ## What this builder does
 
 1. Validates `input/instance/instance.zip` as Horizon instance data (worlds, settings and player data), not as a Java launcher installation.
-2. Resolves the immutable commit behind the current Horizon Nightly tag on GitLab (`horizon-rust/horizon`).
+2. Resolves the immutable commit behind the current Horizon Nightly release on GitHub (`horizon-rust/horizon`).
 3. Reads the official Horizon mod registry (`dl.playhorizon.dev/mods/index.json`) and selects mods pinned to the same game build.
 4. Downloads the newest compatible registry `.hmod` source bundles and verifies their SHA-256 and `horizon-mod.toml`.
 5. Downloads the Mojang runtime resources Horizon needs, installs the Nightly base, and builds the selected `.hmod` bundles with Horizon's own native-build command.
@@ -16,9 +16,9 @@ Build a Windows or Linux Horizon client with the newest official registry native
 
 ## Horizon version catalog and updates
 
-The scheduled **Refresh Horizon versions and native mods** workflow scans the official Horizon GitLab tags every Monday, verifies immutable source commits, then commits the catalog to `catalog/horizon-versions.json`. The same workflow downloads the newest registry `.hmod` source bundles for the pinned game build and synchronizes them into `registry/mods/` plus `registry/mods-index.json`. Old mod files are replaced, not accumulated. The refresh fails closed instead of publishing unverified mods.
+The scheduled **Refresh Horizon versions and native mods** workflow scans the official Horizon Nightly releases every Monday, verifies immutable source commits, then commits the catalog to `catalog/horizon-versions.json`. The same workflow downloads the newest registry `.hmod` source bundles for the pinned game build and synchronizes them into `registry/mods/` plus `registry/mods-index.json`. Old mod files are replaced, not accumulated. The refresh fails closed instead of publishing unverified mods.
 
-To build a version, open **Actions → Build Horizon Native Instance → Run workflow** and set `horizon_ref` to `nightly` or one of the dated tags in `catalog/horizon-versions.json` (for example, `nightly-2026-11-20`). `nightly` always resolves to the newest official Nightly tag. Leave `horizon_source_repository` blank for upstream `horizon-rust/horizon`, or set it to `OWNER/REPO` to resolve the Nightly and build the launcher from a GitLab fork. Older versions can be built as core-only by setting `include_native_mods=false`. The workflow records the immutable source commit in its build manifest.
+To build a version, open **Actions → Build Horizon Native Instance → Run workflow** and set `horizon_ref` to `nightly` or one of the dated tags in `catalog/horizon-versions.json` (for example, `nightly-2026-11-20`). `nightly` always resolves to the newest official Nightly release. Leave `horizon_source_repository` blank for upstream `horizon-rust/horizon`, or set it to `OWNER/REPO` to resolve the Nightly and build the launcher from a GitHub fork. Older versions can be built as core-only by setting `include_native_mods=false`. The workflow records the immutable source commit in its build manifest.
 
 ## Inputs
 

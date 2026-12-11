@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Bounded, retrying API access for the builder scripts.
+"""Authenticated, rate-limit aware GitHub access for the builder scripts.
 
-Horizon's source of truth is now the GitLab project ``horizon-rust/horizon``
-(``gitlab.com``); GitHub is still used for the mod registry mirror metadata and
-its workflow token. Unauthenticated GitHub requests are limited per source IP,
-so a build that resolves releases without a token can fail with ``HTTP 403``.
-GitLab is public and unauthenticated. These helpers reuse the workflow's
-``GITHUB_TOKEN`` for GitHub only and retry transient statuses.
+Unauthenticated requests to ``api.github.com`` are limited per source IP. Hosted
+runners share those addresses, so a build that resolves the Horizon Nightly
+without a token can fail with ``HTTP 403: rate limit exceeded``. These helpers
+reuse the workflow's ``GITHUB_TOKEN`` when present and retry transient statuses.
 """
 from __future__ import annotations
 
@@ -22,8 +20,6 @@ import urllib.request
 TOKEN_ENV_VARS = ("GITHUB_TOKEN", "GH_TOKEN")
 RETRY_STATUS = frozenset({403, 429, 500, 502, 503, 504})
 TOKEN_HOSTS = frozenset({"api.github.com", "github.com"})
-# Horizon's source now lives on GitLab; the workflow token is GitHub-only.
-API_HOSTS = TOKEN_HOSTS | {"gitlab.com"}
 USER_AGENT = "horizon-native-instance-builder"
 DEFAULT_ATTEMPTS = 3
 
@@ -50,18 +46,18 @@ MAX_JSON_BYTES = 8 * 1024 * 1024
 
 
 def read_json_limited(url: str, *, max_bytes: int = MAX_JSON_BYTES, opener=None):
-    """Fetch approved-host JSON with a byte cap and a final-host recheck."""
+    """Fetch GitHub JSON with a byte cap and a final-host recheck."""
     if opener is None:
         opener = open_url
     parsed = urllib.parse.urlparse(url)
     if (
         parsed.scheme != "https"
-        or parsed.hostname not in API_HOSTS
+        or parsed.hostname not in TOKEN_HOSTS
         or parsed.username is not None
         or parsed.password is not None
         or parsed.port not in (None, 443)
     ):
-        raise ValueError(f"Refusing non-approved API JSON URL: {url}")
+        raise ValueError(f"Refusing non-GitHub API JSON URL: {url}")
     with opener(url) as response:
         geturl = getattr(response, "geturl", None)
         if geturl is not None:
@@ -69,17 +65,17 @@ def read_json_limited(url: str, *, max_bytes: int = MAX_JSON_BYTES, opener=None)
             if (final.scheme, final.hostname, final.port) != (
                 "https", parsed.hostname, parsed.port
             ):
-                raise ValueError(f"Refusing redirect to a non-approved host: {geturl()}")
+                raise ValueError(f"Refusing redirect to a non-GitHub host: {geturl()}")
         headers = getattr(response, "headers", None) or {}
         declared = headers.get("Content-Length")
         if declared and int(declared) > max_bytes:
             raise ValueError(
-                f"API JSON response exceeds the {max_bytes}-byte safety limit: {url}"
+                f"GitHub JSON response exceeds the {max_bytes}-byte safety limit: {url}"
             )
         data = response.read(max_bytes + 1)
     if len(data) > max_bytes:
         raise ValueError(
-            f"API JSON response exceeds the {max_bytes}-byte safety limit: {url}"
+            f"GitHub JSON response exceeds the {max_bytes}-byte safety limit: {url}"
         )
     try:
         return json.loads(data)

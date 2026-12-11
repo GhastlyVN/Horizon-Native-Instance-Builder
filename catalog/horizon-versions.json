@@ -1,54 +1,171 @@
 {
   "schema": 1,
-  "source": "https://gitlab.com/horizon-rust/horizon/-/tags",
+  "source": "https://github.com/horizon-rust/horizon/releases",
   "versions": [
     {
+      "assets": [
+        {
+          "name": "horizon-linux-x86_64.tar.gz",
+          "size": 77671057,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly/horizon-linux-x86_64.tar.gz"
+        },
+        {
+          "name": "horizon-macos-arm64.zip",
+          "size": 66369066,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly/horizon-macos-arm64.zip"
+        },
+        {
+          "name": "horizon-macos-x64.zip",
+          "size": 71681922,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly/horizon-macos-x64.zip"
+        },
+        {
+          "name": "horizon-windows-x64.zip",
+          "size": 79890647,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly/horizon-windows-x64.zip"
+        }
+      ],
       "commit": "f1bb66f353cf67f2aa4665293fc75c8d91186fc7",
       "install_tag": "nightly-2026-11-22-f1bb66f",
       "name": "Nightly 2026-11-22 \u00b7 f1bb66f",
-      "published_at": "2026-11-22T14:54:23.000+00:00",
+      "published_at": "2026-11-22T21:01:10Z",
       "tag": "nightly",
-      "url": "https://gitlab.com/horizon-rust/horizon/-/tags/nightly"
+      "url": "https://github.com/horizon-rust/horizon/releases/tag/nightly"
     },
     {
+      "assets": [
+        {
+          "name": "horizon-linux-x86_64.tar.gz",
+          "size": 77414883,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-22/horizon-linux-x86_64.tar.gz"
+        },
+        {
+          "name": "horizon-macos-arm64.zip",
+          "size": 66196805,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-22/horizon-macos-arm64.zip"
+        },
+        {
+          "name": "horizon-macos-x64.zip",
+          "size": 71453996,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-22/horizon-macos-x64.zip"
+        },
+        {
+          "name": "horizon-windows-x64.zip",
+          "size": 79610847,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-22/horizon-windows-x64.zip"
+        }
+      ],
       "commit": "2b77287de099c9316278ba7ac4d83590fdb7ef30",
       "install_tag": "nightly-2026-11-22-2b77287",
       "name": "Nightly 2026-11-22 \u00b7 2b77287",
-      "published_at": "2026-11-22T03:38:31.000+01:00",
+      "published_at": "2026-11-22T07:22:28Z",
       "tag": "nightly-2026-11-22",
-      "url": "https://gitlab.com/horizon-rust/horizon/-/tags/nightly-2026-11-22"
+      "url": "https://github.com/horizon-rust/horizon/releases/tag/nightly-2026-11-22"
     },
     {
+      "assets": [
+        {
+          "name": "horizon-linux-x86_64.tar.gz",
+          "size": 76126947,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-21/horizon-linux-x86_64.tar.gz"
+        },
+        {
+          "name": "horizon-macos-arm64.zip",
+          "size": 65028140,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-21/horizon-macos-arm64.zip"
+        },
+        {
+          "name": "horizon-macos-x64.zip",
+          "size": 70073585,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-21/horizon-macos-x64.zip"
+        },
+        {
+          "name": "horizon-windows-x64.zip",
+          "size": 78178789,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-21/horizon-windows-x64.zip"
+        }
+      ],
       "commit": "f037744a79f9982c47876f49c5a3067279f88706",
       "install_tag": "nightly-2026-11-21-f037744",
       "name": "Nightly 2026-11-21 \u00b7 f037744",
-      "published_at": "2026-11-21T13:13:19.000+01:00",
+      "published_at": "2026-11-21T16:57:45Z",
       "tag": "nightly-2026-11-21",
-      "url": "https://gitlab.com/horizon-rust/horizon/-/tags/nightly-2026-11-21"
+      "url": "https://github.com/horizon-rust/horizon/releases/tag/nightly-2026-11-21"
     },
     {
+      "assets": [
+        {
+          "name": "horizon-linux-x86_64.tar.gz",
+          "size": 75560233,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-20/horizon-linux-x86_64.tar.gz"
+        },
+        {
+          "name": "horizon-macos-arm64.zip",
+          "size": 64483592,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-20/horizon-macos-arm64.zip"
+        },
+        {
+          "name": "horizon-windows-x64.zip",
+          "size": 77548753,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-20/horizon-windows-x64.zip"
+        }
+      ],
       "commit": "0a875da91dbb0fdcb7ba8c42c11341aa229af51a",
       "install_tag": "nightly-2026-11-20-0a875da",
       "name": "Nightly 2026-11-20 \u00b7 0a875da",
-      "published_at": "2026-11-20T05:33:57.000+01:00",
+      "published_at": "2026-11-20T11:18:27Z",
       "tag": "nightly-2026-11-20",
-      "url": "https://gitlab.com/horizon-rust/horizon/-/tags/nightly-2026-11-20"
+      "url": "https://github.com/horizon-rust/horizon/releases/tag/nightly-2026-11-20"
     },
     {
+      "assets": [
+        {
+          "name": "horizon-linux-x86_64.tar.gz",
+          "size": 75463626,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-19/horizon-linux-x86_64.tar.gz"
+        },
+        {
+          "name": "horizon-macos-arm64.zip",
+          "size": 64406926,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-19/horizon-macos-arm64.zip"
+        },
+        {
+          "name": "horizon-windows-x64.zip",
+          "size": 77462278,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-19/horizon-windows-x64.zip"
+        }
+      ],
       "commit": "5ef7734fdd854add5efd6817178be3c988d8d050",
-      "install_tag": "nightly-2026-11-19-5ef7734",
+      "install_tag": "nightly-2026-11-20-5ef7734",
       "name": "Nightly 2026-11-19 \u00b7 5ef7734",
-      "published_at": "2026-11-19T23:59:26.000+01:00",
+      "published_at": "2026-11-20T02:32:23Z",
       "tag": "nightly-2026-11-19",
-      "url": "https://gitlab.com/horizon-rust/horizon/-/tags/nightly-2026-11-19"
+      "url": "https://github.com/horizon-rust/horizon/releases/tag/nightly-2026-11-19"
     },
     {
+      "assets": [
+        {
+          "name": "horizon-linux-x86_64.tar.gz",
+          "size": 74176850,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-18/horizon-linux-x86_64.tar.gz"
+        },
+        {
+          "name": "horizon-macos-arm64.zip",
+          "size": 63111585,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-18/horizon-macos-arm64.zip"
+        },
+        {
+          "name": "horizon-windows-x64.zip",
+          "size": 76412911,
+          "url": "https://github.com/horizon-rust/horizon/releases/download/nightly-2026-11-18/horizon-windows-x64.zip"
+        }
+      ],
       "commit": "dd67b76ff23e28c6d8e21859df600d31572f81a0",
-      "install_tag": "nightly-2026-11-18-dd67b76",
+      "install_tag": "nightly-2026-11-19-dd67b76",
       "name": "Nightly 2026-11-18 \u00b7 dd67b76",
-      "published_at": "2026-11-18T23:35:42.000+01:00",
+      "published_at": "2026-11-19T01:37:24Z",
       "tag": "nightly-2026-11-18",
-      "url": "https://gitlab.com/horizon-rust/horizon/-/tags/nightly-2026-11-18"
+      "url": "https://github.com/horizon-rust/horizon/releases/tag/nightly-2026-11-18"
     }
   ]
 }

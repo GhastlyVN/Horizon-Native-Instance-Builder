@@ -17,42 +17,40 @@ except ModuleNotFoundError:  # direct execution: python scripts/resolve_horizon_
     from github_api import open_url, read_json_limited
 
 UPSTREAM_REPOSITORY = "horizon-rust/horizon"
-GITLAB_API = "https://gitlab.com/api/v4/projects"
 REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-REF = re.compile(r"^nightly(?:-\d{4}-\d{2}-\d{2})?$")
+REF = re.compile(r"^(?:nightly|elyby-nightly)(?:-\d{4}-\d{2}-\d{2})?$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
-def tag_api(repository: str) -> str:
+def release_api(repository: str) -> str:
     if not REPOSITORY.fullmatch(repository):
         raise ValueError("Horizon repository must be OWNER/REPO (for example horizon-rust/horizon).")
-    return f"{GITLAB_API}/{urllib.parse.quote(repository, safe='')}/repository/tags/"
+    return f"https://api.github.com/repos/{repository}/releases/tags/"
 
 
-def fetch_tag(ref: str = "nightly", repository: str = UPSTREAM_REPOSITORY) -> dict:
+def fetch_release(ref: str = "nightly", repository: str = UPSTREAM_REPOSITORY) -> dict:
     if not REF.fullmatch(ref):
-        raise ValueError("Horizon ref must be 'nightly' or a dated nightly-YYYY-MM-DD tag.")
+        raise ValueError("Horizon ref must be 'nightly'/'elyby-nightly' or a dated -YYYY-MM-DD tag.")
     value = read_json_limited(
-        tag_api(repository) + urllib.parse.quote(ref, safe=""), opener=open_url
+        release_api(repository) + urllib.parse.quote(ref, safe=""), opener=open_url
     )
-    if value.get("name") != ref:
-        raise ValueError(f"GitLab did not return the requested Horizon tag: {ref}.")
-    commit_info = value.get("commit") if isinstance(value.get("commit"), dict) else {}
-    commit = value.get("target") or commit_info.get("id", "")
+    if value.get("tag_name") != ref or not value.get("prerelease"):
+        raise ValueError(f"GitHub did not return the requested Horizon Nightly release: {ref}.")
+    commit = value.get("target_commitish", "")
     if not isinstance(commit, str) or not SHA.fullmatch(commit):
-        raise ValueError("The Horizon tag does not identify an immutable 40-character commit.")
-    published = commit_info.get("created_at") or value.get("created_at") or ""
-    date = published[:10]
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
-        raise ValueError("The Horizon tag has no valid creation date.")
+        body = value.get("body", "")
+        match = re.search(r"Source: commit ([0-9a-f]{40})", body)
+        commit = match.group(1) if match else ""
+    if not SHA.fullmatch(commit):
+        raise ValueError("The Nightly release does not identify an immutable 40-character commit.")
     return {
         "repository": repository,
-        "tag": ref,
-        "name": f"Nightly {date} \u00b7 {commit[:7]}",
-        "published_at": published,
+        "tag": value["tag_name"],
+        "name": value.get("name", ""),
+        "published_at": value.get("published_at", ""),
         "commit": commit,
-        "install_tag": f"nightly-{date}-{commit[:7]}",
-        "url": f"https://gitlab.com/{repository}/-/tags/{urllib.parse.quote(ref, safe='')}",
+        "install_tag": f"nightly-{value.get('published_at', '')[:10]}-{commit[:7]}",
+        "url": value.get("html_url", ""),
     }
 
 
@@ -126,8 +124,8 @@ def _same_output_target(left: Path, right: Path) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ref", default="nightly", help="Nightly tag in the selected Horizon GitLab repository.")
-    parser.add_argument("--repository", default=UPSTREAM_REPOSITORY, help="Horizon GitLab project as OWNER/REPO; defaults to upstream.")
+    parser.add_argument("--ref", default="nightly", help="Nightly release tag in the selected Horizon repository.")
+    parser.add_argument("--repository", default=UPSTREAM_REPOSITORY, help="Horizon Nightly repository as OWNER/REPO; defaults to upstream.")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
@@ -139,7 +137,7 @@ def main() -> None:
         if _same_output_target(output, report):
             raise ValueError("Revision commit output and JSON report must be different files.")
 
-    release = fetch_tag(args.ref, args.repository)
+    release = fetch_release(args.ref, args.repository)
     write_text_atomically(output, release["commit"] + "\n", encoding="ascii")
     if report is not None:
         write_text_atomically(

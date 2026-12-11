@@ -34,7 +34,7 @@ Registry hiện ghim tương thích theo bản game (`game: "26.3"`), không cò
 
 ## 3. Quét phiên bản Horizon và cập nhật mod
 
-Workflow **Refresh Horizon versions and native mods** tự chạy mỗi tuần (thứ Hai) và cũng có thể chạy thủ công trong Actions. Nó quét các tag Nightly trên GitLab `horizon-rust/horizon`, lưu danh sách vào `catalog/horizon-versions.json`, rồi đồng bộ các gói `.hmod` mới nhất từ registry chính thức cho đúng bản game. Mod cũ sẽ được thay bằng bản mới trong `registry/mods/`, kèm checksum và phiên bản trong `registry/mods-index.json`.
+Workflow **Refresh Horizon versions and native mods** tự chạy mỗi tuần (thứ Hai) và cũng có thể chạy thủ công trong Actions. Nó quét các bản Nightly trên GitHub `horizon-rust/horizon`, lưu danh sách vào `catalog/horizon-versions.json`, rồi đồng bộ các gói `.hmod` mới nhất từ registry chính thức cho đúng bản game. Mod cũ sẽ được thay bằng bản mới trong `registry/mods/`, kèm checksum và phiên bản trong `registry/mods-index.json`.
 
 Nếu registry thiếu gói hoặc checksum không khớp, workflow dừng và không đưa mod chưa xác minh vào repo.
 
@@ -42,7 +42,7 @@ Nếu registry thiếu gói hoặc checksum không khớp, workflow dừng và k
 
 Trong **Actions → Build Horizon Native Instance → Run workflow**:
 - `horizon_ref`: nhập `nightly` để chọn bản mới nhất, hoặc chọn tag như `nightly-2026-11-20` từ `catalog/horizon-versions.json`.
-- `horizon_source_repository`: để trống dùng upstream GitLab `horizon-rust/horizon`; muốn dùng fork thì ghi `OWNER/REPO` (ví dụ `GhastlyVN/horizon`).
+- `horizon_source_repository`: để trống dùng upstream GitHub `horizon-rust/horizon`; muốn dùng fork thì ghi `OWNER/REPO` (ví dụ `GhastlyVN/horizon`).
 - `include_native_mods`: bật khi muốn build mod từ registry cho bản game của Nightly đã chọn. Tắt nếu muốn build core-only.
 - Các phiên bản cũ vẫn phải khớp Minecraft version trong `research-lock.json`; nếu không, bước xác minh Minecraft sẽ từ chối build.
 
