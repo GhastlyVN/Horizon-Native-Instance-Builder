@@ -296,7 +296,7 @@ jobs:
           echo "Installing exact Nightly: $HORIZON_TAG"
           "$CLI" install "$HORIZON_TAG"
           "$CLI" prepare --version "$HORIZON_TAG" --minecraft "$MINECRAFT_DIR"
-      - name: Safely extract selected registry .hnmod bundles
+      - name: Safely extract selected registry .hmod bundles
         run: python scripts/extract_native_mods.py input/mods-latest --destination input/mods-latest-unpacked
       - name: Build the Horizon core client
         working-directory: horizon-src
