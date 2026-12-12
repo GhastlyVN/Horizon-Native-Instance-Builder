@@ -306,7 +306,7 @@ jobs:
       - name: Build the Horizon core client
         working-directory: horizon-src
         shell: bash
-        run: cargo build --locked --release -p horizon-client --bin horizon-client
+        run: cargo build --locked --release --bin horizon-client
       - name: Build optional native-mod variant
         id: native_mods
         shell: bash
