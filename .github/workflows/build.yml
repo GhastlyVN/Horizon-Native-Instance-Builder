@@ -324,7 +324,9 @@ jobs:
           fi
           set -o pipefail
           HORIZON_TAG="$(python -c 'import json; print(json.load(open("build-report/horizon-nightly.json", encoding="utf-8"))["install_tag"])')"
-          if "$CLI" native-build input/mods-latest-unpacked --version "$HORIZON_TAG" --trust-native-code --profile performance 2>&1 | tee native-build.log; then
+          # The pinned Nightly's only profile is its default "optimized"; an
+          # unknown --profile name aborts native-build.
+          if "$CLI" native-build input/mods-latest-unpacked --version "$HORIZON_TAG" --trust-native-code 2>&1 | tee native-build.log; then
             echo "result=built" >> "$GITHUB_OUTPUT"
           else
             status=$?
