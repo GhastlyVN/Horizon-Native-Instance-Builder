@@ -25,6 +25,27 @@ class CoreBuildWorkflowTests(unittest.TestCase):
         # like `performance` makes clap reject the whole build.
         self.assertNotIn("--profile performance", command)
 
+    def test_own_release_mods_replace_the_registry_and_reject_legacy_hnmod(self):
+        workflow = (
+            pathlib.Path(__file__).resolve().parents[1]
+            / ".github/workflows/build.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("mods_release_tag:", workflow)
+        self.assertIn(
+            "if: ${{ inputs.mods_release_tag == '' && inputs.include_native_mods != false }}",
+            workflow,
+        )
+        self.assertIn(
+            "if: ${{ inputs.mods_release_tag == '' && inputs.include_native_mods == false }}",
+            workflow,
+        )
+        self.assertIn('gh release download "$TAG"', workflow)
+        self.assertIn("--pattern \"$ASSET_PATTERN\"", workflow)
+        # A legacy bundle must stop the build with repackaging advice, not fall
+        # through to a silently mod-less core-only build.
+        self.assertIn("-name '*.hnmod'", workflow)
+        self.assertIn("Repackage the sources as an .hmod", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

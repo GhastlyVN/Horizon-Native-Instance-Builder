@@ -29,6 +29,15 @@ on:
         required: true
         default: true
         type: boolean
+      mods_release_tag:
+        description: "Optional release tag in THIS repository holding your own .hmod assets; takes precedence over the registry"
+        required: false
+        type: string
+      mods_asset_pattern:
+        description: "Release asset glob for mods_release_tag (e.g. *.hmod or my-mod-1.0.hmod)"
+        required: true
+        default: "*.hmod"
+        type: string
       instance_release_tag:
         description: "Optional release tag in THIS repository containing the instance ZIP"
         required: false
@@ -132,11 +141,31 @@ jobs:
             exit 1
           fi
           python scripts/resolve_horizon_revision.py --repository "$HORIZON_SOURCE_REPOSITORY" --ref "$HORIZON_REF" --output build-report/horizon-commit.txt --report build-report/horizon-nightly.json
+      - name: Download supplied native mods from this repository's Release (optional)
+        if: ${{ inputs.mods_release_tag != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.mods_release_tag }}
+          ASSET_PATTERN: ${{ inputs.mods_asset_pattern || '*.hmod' }}
+        run: |
+          mkdir -p input/mods-latest
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET_PATTERN" --dir input/mods-latest
+          if find input/mods-latest -maxdepth 1 -type f -name '*.hnmod' | grep -q .; then
+            echo "::error::Legacy .hnmod bundles cannot be built: current Horizon Nightly consumes .hmod crates only. Repackage the sources as an .hmod (root horizon-mod.toml with a [native] table, src/), upload it to this release, and dispatch again with mods_release_tag."
+            exit 1
+          fi
+          if ! find input/mods-latest -maxdepth 1 -type f -name '*.hmod' | grep -q .; then
+            echo "::error::Release '$TAG' has no asset matching '$ASSET_PATTERN'. Upload the .hmod bundle to that release or select another tag/pattern."
+            ls -la input/mods-latest
+            exit 1
+          fi
+          python -c 'import json, os, pathlib; mods = sorted(p.name for p in pathlib.Path("input/mods-latest").glob("*.hmod")); pathlib.Path("build-report/registry-mods.json").write_text(json.dumps({"schema": 1, "source": "release", "release_tag": os.environ["TAG"], "horizon_commit": pathlib.Path("build-report/horizon-commit.txt").read_text().strip(), "selected": [{"asset": name} for name in mods], "skipped": []}, indent=2) + "\n")'
       - name: Download newest registry mods for the selected game build
-        if: ${{ inputs.include_native_mods != false }}
+        if: ${{ inputs.mods_release_tag == '' && inputs.include_native_mods != false }}
         run: python scripts/download_registry_mods.py --game 26.3 --horizon-commit "$(cat build-report/horizon-commit.txt)" --output input/mods-latest --report build-report/registry-mods.json
       - name: Prepare an explicit core-only build when native mods are disabled
-        if: ${{ inputs.include_native_mods == false }}
+        if: ${{ inputs.mods_release_tag == '' && inputs.include_native_mods == false }}
         run: |
           mkdir -p input/mods-latest
           python -c 'import json, pathlib; pathlib.Path("build-report/registry-mods.json").write_text(json.dumps({"schema": 1, "horizon_commit": pathlib.Path("build-report/horizon-commit.txt").read_text().strip(), "selected": [], "skipped": [{"reason": "native mods disabled for this build"}]}, indent=2) + "\\n")'

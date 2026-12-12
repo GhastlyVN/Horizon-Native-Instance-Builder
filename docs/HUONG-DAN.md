@@ -44,6 +44,8 @@ Trong **Actions → Build Horizon Native Instance → Run workflow**:
 - `horizon_ref`: nhập `nightly` để chọn bản mới nhất, hoặc chọn tag như `nightly-2026-11-20` từ `catalog/horizon-versions.json`.
 - `horizon_source_repository`: để trống dùng upstream GitHub `horizon-rust/horizon`; muốn dùng fork thì ghi `OWNER/REPO` (ví dụ `GhastlyVN/horizon`).
 - `include_native_mods`: bật khi muốn build mod từ registry cho bản game của Nightly đã chọn. Tắt nếu muốn build core-only.
+- `mods_release_tag`: (tuỳ chọn) tag Release trong repo này chứa các gói `.hmod` của riêng bạn. Khi đặt, bộ mod này thay thế registry — dùng khi muốn chơi mod tự viết trên máy yếu mà không cần Rust cục bộ. `.hnmod` cũ không build được: hãy đóng gói lại thành `.hmod` (gốc `horizon-mod.toml` có bảng `[native]`, kèm `src/`), tải lên Release rồi dispatch lại.
+- `mods_asset_pattern`: mẫu tên asset cho `mods_release_tag`, mặc định `*.hmod`.
 - Các phiên bản cũ vẫn phải khớp Minecraft version trong `research-lock.json`; nếu không, bước xác minh Minecraft sẽ từ chối build.
 
 ## 5. Chạy build

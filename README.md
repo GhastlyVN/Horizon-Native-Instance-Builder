@@ -58,6 +58,8 @@ Open **Actions → Build Horizon Native Instance → Run workflow**.
 
 - `instance_release_tag`: optional Release tag containing the instance backup.
 - `instance_asset_name`: backup filename, default `instance.zip`.
+- `mods_release_tag`: optional Release tag in this repository holding your own `.hmod` assets. It takes precedence over the registry, so you can build your own mods on a weak machine without a local Rust toolchain.
+- `mods_asset_pattern`: asset glob for `mods_release_tag`, default `*.hmod`.
 - `minecraft_version`: runtime version, default `26.3`; it must match the selected Nightly's lock.
 - Leave `minecraft_release_tag` blank for the normal Mojang download.
 

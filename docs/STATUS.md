@@ -9,6 +9,7 @@ Implemented in the workflow:
 - The Minecraft archive is extracted safely and its game directory is passed to Horizon's prepare --minecraft.
 - The direct-Mojang path downloads the version JSON that the selected Horizon `research-lock.json` accepts (first `accepted_manifest_sha1`, SHA-1 verified), not the manifest's current entry, so a Mojang republish cannot swap a library the pinned Nightly expects.
 - Supplied `.hmod` source bundles are validated for a root `horizon-mod.toml` with a `[native]` table; legacy `.hnmod` audit bundles are still accepted for inspection. An empty mod folder is valid for a core-only build.
+- Own `.hmod` bundles can be built by attaching them to a release in this repository and setting `mods_release_tag`; that selection replaces the registry set. A `.hnmod` supplied that way fails the build with a repackaging message instead of silently producing a core-only build.
 - Each `.hmod` archive is safely extracted into the directory layout expected by Horizon's native-mod scanner, retaining archive traversal and unsafe-path checks.
 - Registry mods are selected from `horizon-rust.github.io/horizon-mods/index.json` and pinned to the same game build as the selected Nightly; the registry no longer publishes a per-commit native-health report.
 - SHA-256 input manifest is generated.
