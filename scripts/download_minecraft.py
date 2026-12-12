@@ -154,6 +154,16 @@ def _metadata_entry(version_id, versions):
     raise ValueError(f"Minecraft version {version_id!r} is not present in Mojang's official manifest")
 
 
+def _pin_metadata_entry(version_id, versions, sha1):
+    """Use a lock-accepted version JSON instead of the manifest's latest republish."""
+    entry = _metadata_entry(version_id, versions)
+    digest = _require_sha1(sha1, f"pinned {version_id} metadata")
+    entry["url"] = f"https://piston-meta.mojang.com/v1/packages/{digest}/{version_id}.json"
+    entry["sha1"] = digest
+    entry.pop("size", None)
+    return entry
+
+
 def _download_version(version_id, manifest_versions, root, visited, libraries, asset_indexes):
     if version_id in visited:
         return
@@ -259,7 +269,7 @@ def _download_asset(root, logical_name, record):
     return relative
 
 
-def download_game(version, output_zip, expected_version=None):
+def download_game(version, output_zip, expected_version=None, version_json_sha1=None):
     manifest_bytes = _read_url(MANIFEST_URL, max_bytes=MAX_METADATA_BYTES)
     manifest = json.loads(manifest_bytes)
     versions = manifest.get("versions")
@@ -271,7 +281,10 @@ def download_game(version, output_zip, expected_version=None):
         version_id = manifest["latest"]["snapshot"]
     else:
         version_id = version
-    _metadata_entry(version_id, versions)
+    if version_json_sha1:
+        _pin_metadata_entry(version_id, versions, version_json_sha1)
+    else:
+        _metadata_entry(version_id, versions)
     if expected_version and version_id != expected_version:
         raise ValueError(
             f"Selected Horizon revision requires Minecraft {expected_version}, "
@@ -358,9 +371,10 @@ def main():
     parser.add_argument("--version", default="latest-release", help="Mojang version ID, latest-release, or latest-snapshot")
     parser.add_argument("--output", type=pathlib.Path, default=pathlib.Path("input/minecraft/minecraft.zip"))
     parser.add_argument("--expected-version", help="Fail before downloading game files unless the selected version matches Horizon")
+    parser.add_argument("--version-json-sha1", help="Pin a lock-accepted Mojang version JSON by SHA-1 instead of the manifest's current republish")
     args = parser.parse_args()
     try:
-        download_game(args.version, args.output, args.expected_version)
+        download_game(args.version, args.output, args.expected_version, args.version_json_sha1)
     except (KeyError, TypeError, json.JSONDecodeError, ValueError, RuntimeError, OSError) as error:
         raise SystemExit(f"Minecraft download failed: {error}") from error
 

@@ -246,7 +246,10 @@ def verify_artifacts(inputs: Path, linux: Path, windows: Path) -> dict:
         raise ValueError("registry mod selection contains duplicate filenames")
     mod_dir = inputs / "input" / "mods-latest"
     actual_mods = sorted(
-        path.name for path in mod_dir.glob("*.hnmod") if _is_regular_non_link(path)
+        path.name
+        for pattern in ("*.hmod", "*.hnmod")
+        for path in mod_dir.glob(pattern)
+        if _is_regular_non_link(path)
     )
     if set(actual_mods) != set(expected_mods):
         raise ValueError(

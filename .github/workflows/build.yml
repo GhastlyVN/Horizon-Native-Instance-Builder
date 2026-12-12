@@ -25,10 +25,19 @@ on:
         default: ""
         type: string
       include_native_mods:
-        description: "Build only mods verified for the exact selected Horizon commit"
+        description: "Build native mods from the registry's newest bundles for the selected game build"
         required: true
         default: true
         type: boolean
+      mods_release_tag:
+        description: "Optional release tag in THIS repository holding your own .hmod assets; takes precedence over the registry"
+        required: false
+        type: string
+      mods_asset_pattern:
+        description: "Release asset glob for mods_release_tag (e.g. *.hmod or my-mod-1.0.hmod)"
+        required: true
+        default: "*.hmod"
+        type: string
       instance_release_tag:
         description: "Optional release tag in THIS repository containing the instance ZIP"
         required: false
@@ -112,9 +121,7 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Validate Horizon instance and optional native mods
         run: python scripts/prepare.py
-      - name: Verify real .hnmod bundle extraction layout
-        run: python scripts/extract_native_mods.py input/mods --destination build-report/validated-native-mods
-      - name: Inspect the exact instance and all supplied .hnmod packages (read-only)
+      - name: Inspect the exact instance and all supplied native-mod packages (read-only)
         run: python scripts/inspect_inputs.py --output build-report/input-inspection.json
       - uses: actions/upload-artifact@v4
         with:
@@ -134,11 +141,31 @@ jobs:
             exit 1
           fi
           python scripts/resolve_horizon_revision.py --repository "$HORIZON_SOURCE_REPOSITORY" --ref "$HORIZON_REF" --output build-report/horizon-commit.txt --report build-report/horizon-nightly.json
-      - name: Download newest registry mods verified on the selected Nightly
-        if: ${{ inputs.include_native_mods != false }}
+      - name: Download supplied native mods from this repository's Release (optional)
+        if: ${{ inputs.mods_release_tag != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.mods_release_tag }}
+          ASSET_PATTERN: ${{ inputs.mods_asset_pattern || '*.hmod' }}
+        run: |
+          mkdir -p input/mods-latest
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET_PATTERN" --dir input/mods-latest
+          if find input/mods-latest -maxdepth 1 -type f -name '*.hnmod' | grep -q .; then
+            echo "::error::Legacy .hnmod bundles cannot be built: current Horizon Nightly consumes .hmod crates only. Repackage the sources as an .hmod (root horizon-mod.toml with a [native] table, src/), upload it to this release, and dispatch again with mods_release_tag."
+            exit 1
+          fi
+          if ! find input/mods-latest -maxdepth 1 -type f -name '*.hmod' | grep -q .; then
+            echo "::error::Release '$TAG' has no asset matching '$ASSET_PATTERN'. Upload the .hmod bundle to that release or select another tag/pattern."
+            ls -la input/mods-latest
+            exit 1
+          fi
+          python -c 'import json, os, pathlib; mods = sorted(p.name for p in pathlib.Path("input/mods-latest").glob("*.hmod")); pathlib.Path("build-report/registry-mods.json").write_text(json.dumps({"schema": 1, "source": "release", "release_tag": os.environ["TAG"], "horizon_commit": pathlib.Path("build-report/horizon-commit.txt").read_text().strip(), "selected": [{"asset": name} for name in mods], "skipped": []}, indent=2) + "\n")'
+      - name: Download newest registry mods for the selected game build
+        if: ${{ inputs.mods_release_tag == '' && inputs.include_native_mods != false }}
         run: python scripts/download_registry_mods.py --game 26.3 --horizon-commit "$(cat build-report/horizon-commit.txt)" --output input/mods-latest --report build-report/registry-mods.json
       - name: Prepare an explicit core-only build when native mods are disabled
-        if: ${{ inputs.include_native_mods == false }}
+        if: ${{ inputs.mods_release_tag == '' && inputs.include_native_mods == false }}
         run: |
           mkdir -p input/mods-latest
           python -c 'import json, pathlib; pathlib.Path("build-report/registry-mods.json").write_text(json.dumps({"schema": 1, "horizon_commit": pathlib.Path("build-report/horizon-commit.txt").read_text().strip(), "selected": [], "skipped": [{"reason": "native mods disabled for this build"}]}, indent=2) + "\\n")'
@@ -247,7 +274,12 @@ jobs:
         shell: bash
         run: |
           mkdir -p input/minecraft
-          python scripts/download_minecraft.py --version "$VERSION" --expected-version "$EXPECTED_VERSION" --output input/minecraft/minecraft.zip
+          VERSION_JSON_SHA1="$(python -c 'import json; mc=json.load(open("horizon-src/research-lock.json", encoding="utf-8"))["minecraft"]; print((mc.get("accepted_manifest_sha1") or [""])[0])')"
+          PIN_ARGS=()
+          if [[ -n "$VERSION_JSON_SHA1" ]]; then
+            PIN_ARGS=(--version-json-sha1 "$VERSION_JSON_SHA1")
+          fi
+          python scripts/download_minecraft.py --version "$VERSION" --expected-version "$EXPECTED_VERSION" "${PIN_ARGS[@]}" --output input/minecraft/minecraft.zip
       - name: Download Minecraft game ZIP from legacy Release (optional)
         if: ${{ inputs.minecraft_release_tag != '' }}
         env:
@@ -298,12 +330,12 @@ jobs:
           echo "Installing exact Nightly: $HORIZON_TAG"
           "$CLI" install "$HORIZON_TAG"
           "$CLI" prepare --version "$HORIZON_TAG" --minecraft "$MINECRAFT_DIR"
-      - name: Safely extract selected registry .hnmod bundles
+      - name: Safely extract selected registry .hmod bundles
         run: python scripts/extract_native_mods.py input/mods-latest --destination input/mods-latest-unpacked
       - name: Build the Horizon core client
         working-directory: horizon-src
         shell: bash
-        run: cargo build --locked --release -p horizon-client --bin horizon-client
+        run: cargo build --locked --release --bin horizon-client
       - name: Build optional native-mod variant
         id: native_mods
         shell: bash
@@ -321,7 +353,9 @@ jobs:
           fi
           set -o pipefail
           HORIZON_TAG="$(python -c 'import json; print(json.load(open("build-report/horizon-nightly.json", encoding="utf-8"))["install_tag"])')"
-          if "$CLI" native-build input/mods-latest-unpacked --version "$HORIZON_TAG" --trust-native-code --profile performance 2>&1 | tee native-build.log; then
+          # The pinned Nightly's only profile is its default "optimized"; an
+          # unknown --profile name aborts native-build.
+          if "$CLI" native-build input/mods-latest-unpacked --version "$HORIZON_TAG" --trust-native-code 2>&1 | tee native-build.log; then
             echo "result=built" >> "$GITHUB_OUTPUT"
           else
             status=$?

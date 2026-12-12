@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect the supplied Horizon instance and every .hnmod without modifying inputs."""
+"""Inspect the supplied Horizon instance and every .hmod/.hnmod without modifying inputs."""
 from __future__ import annotations
 
 import argparse
@@ -218,30 +218,46 @@ def read_mod(path: pathlib.Path) -> dict:
             _normalized_member_name(info): info
             for info in archive.infolist()
         }
-        manifest_names = [
-            name for name in members
-            if pathlib.PurePosixPath(name).name == "horizon-native.json"
-        ]
-        mixin_names = [
-            name for name in members
-            if pathlib.PurePosixPath(name).name == "horizon-mixin.toml"
-        ]
-        if len(manifest_names) != 1 or len(mixin_names) != 1:
-            raise ValueError(f"{path.name}: expected one manifest and one mixin config")
+        if path.suffix.lower() == ".hmod":
+            if "horizon-mod.toml" not in members:
+                raise ValueError(f"{path.name}: missing root horizon-mod.toml")
+            manifest_raw = _read_member_bounded(
+                archive, members["horizon-mod.toml"], MAX_MANIFEST_BYTES, "Native manifest"
+            )
+            try:
+                manifest = tomllib.loads(manifest_raw.decode("utf-8"))
+            except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+                raise ValueError(f"{path.name}: invalid horizon-mod.toml: {error}") from error
+            if not isinstance(manifest, dict):
+                raise ValueError(f"{path.name}: horizon-mod.toml must contain a table")
+            mixin = manifest.get("native")
+            if not isinstance(mixin, dict):
+                raise ValueError(f"{path.name}: horizon-mod.toml has no [native] section")
+        else:
+            manifest_names = [
+                name for name in members
+                if pathlib.PurePosixPath(name).name == "horizon-native.json"
+            ]
+            mixin_names = [
+                name for name in members
+                if pathlib.PurePosixPath(name).name == "horizon-mixin.toml"
+            ]
+            if len(manifest_names) != 1 or len(mixin_names) != 1:
+                raise ValueError(f"{path.name}: expected one manifest and one mixin config")
 
-        manifest_raw = _read_member_bounded(
-            archive, members[manifest_names[0]], MAX_MANIFEST_BYTES, "Native manifest"
-        )
-        mixin_raw = _read_member_bounded(
-            archive, members[mixin_names[0]], MAX_MIXIN_BYTES, "Mixin config"
-        )
-        try:
-            manifest = json.loads(manifest_raw.decode("utf-8"))
-            mixin = tomllib.loads(mixin_raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError, tomllib.TOMLDecodeError) as error:
-            raise ValueError(f"{path.name}: invalid manifest or mixin metadata: {error}") from error
-        if not isinstance(manifest, dict):
-            raise ValueError(f"{path.name}: native manifest must be a JSON object")
+            manifest_raw = _read_member_bounded(
+                archive, members[manifest_names[0]], MAX_MANIFEST_BYTES, "Native manifest"
+            )
+            mixin_raw = _read_member_bounded(
+                archive, members[mixin_names[0]], MAX_MIXIN_BYTES, "Mixin config"
+            )
+            try:
+                manifest = json.loads(manifest_raw.decode("utf-8"))
+                mixin = tomllib.loads(mixin_raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError, tomllib.TOMLDecodeError) as error:
+                raise ValueError(f"{path.name}: invalid manifest or mixin metadata: {error}") from error
+            if not isinstance(manifest, dict):
+                raise ValueError(f"{path.name}: native manifest must be a JSON object")
 
         source_infos = [
             (name, info)
@@ -421,8 +437,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     mods = sorted(
-        path for path in args.mods.glob("*.hnmod")
-        if path.is_file()
+        path for path in args.mods.glob("*")
+        if path.is_file() and path.suffix.lower() in (".hmod", ".hnmod")
     )
     ensure_output_does_not_alias_inputs(args.output, [args.instance, args.mods, *mods])
     report = {

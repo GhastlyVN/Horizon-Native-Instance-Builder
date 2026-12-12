@@ -307,7 +307,8 @@ def package(instance: pathlib.Path, binary: pathlib.Path, mods: pathlib.Path,
             raise ValueError("binary_sha256 must be 64 hexadecimal characters")
     instance_id = f"horizon-native-{horizon_commit[:7]}"
     mod_files = []
-    for candidate in sorted(mods.glob("*.hnmod")):
+    candidates = sorted([*mods.glob("*.hmod"), *mods.glob("*.hnmod")])
+    for candidate in candidates:
         try:
             metadata = candidate.lstat()
         except OSError as error:

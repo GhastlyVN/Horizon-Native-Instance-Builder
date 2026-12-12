@@ -1,24 +1,24 @@
 # Horizon Native Instance Builder
 
-Build a Windows or Linux Horizon client with the newest registry-reviewed native mods that pass the official compatibility check for the exact Horizon Nightly. The output contains a **real `instances/<id>/` game-home directory**, not an archive that must be restored through the launcher.
+Build a Windows or Linux Horizon client with the newest official registry native mods for the pinned game build. The output contains a **real `instances/<id>/` game-home directory**, not an archive that must be restored through the launcher.
 
 **Vietnamese guide:** [docs/HUONG-DAN.md](docs/HUONG-DAN.md)
 
 ## What this builder does
 
 1. Validates `input/instance/instance.zip` as Horizon instance data (worlds, settings and player data), not as a Java launcher installation.
-2. Resolves the immutable commit behind the current official Horizon Nightly.
-3. Reads the official Horizon mod registry and its native-health report for that exact Nightly.
-4. Downloads the newest compatible registry mods and verifies their SHA-256 and archive manifests.
-5. Downloads the Mojang runtime resources Horizon needs, installs the Nightly base, and builds the selected `.hnmod` bundles with Horizon's own native-build command.
+2. Resolves the immutable commit behind the current Horizon Nightly release on GitHub (`horizon-rust/horizon`).
+3. Reads the official Horizon mod registry (`horizon-rust.github.io/horizon-mods/index.json`) and selects mods pinned to the same game build.
+4. Downloads the newest compatible registry `.hmod` source bundles and verifies their SHA-256 and `horizon-mod.toml`.
+5. Downloads the Mojang runtime resources Horizon needs, installs the Nightly base, and builds the selected `.hmod` bundles with Horizon's own native-build command.
 6. Refuses mixed-revision builds and refuses to publish a core-only binary as a modded build.
 7. Verifies Windows and Linux builds, then unpacks the supplied instance data into a real `instances/<id>/` folder in the output artifact.
 
 ## Horizon version catalog and updates
 
-The scheduled **Refresh Horizon versions and native mods** workflow scans official Horizon Nightly releases every Monday, verifies immutable source commits and platform assets, then commits the catalog to `catalog/horizon-versions.json`. The same workflow downloads the newest registry-reviewed `.hnmod` files that pass the official native-health report for the exact current Nightly and synchronizes them into `registry/mods/` plus `registry/mods-index.json`. Old mod files are replaced, not accumulated. If the compatibility report is stale or does not match the selected Nightly, the update fails closed and does not publish unverified mods.
+The scheduled **Refresh Horizon versions and native mods** workflow scans the official Horizon Nightly releases every Monday, verifies immutable source commits, then commits the catalog to `catalog/horizon-versions.json`. The same workflow downloads the newest registry `.hmod` source bundles for the pinned game build and synchronizes them into `registry/mods/` plus `registry/mods-index.json`. Old mod files are replaced, not accumulated. The refresh fails closed instead of publishing unverified mods.
 
-To build a version, open **Actions → Build Horizon Native Instance → Run workflow** and set `horizon_ref` to `nightly` or one of the dated tags in `catalog/horizon-versions.json` (for example, `nightly-2026-11-08`). `nightly` always resolves to the newest official Nightly. Leave `horizon_source_repository` blank for upstream `horizon-rust/horizon`, or set it to `OWNER/REPO` to resolve the Nightly and build the launcher from a fork. Older versions can be built as core-only by setting `include_native_mods=false`; keep it enabled only when the official native-health report matches the exact selected commit. The workflow records the immutable source commit in its build manifest.
+To build a version, open **Actions → Build Horizon Native Instance → Run workflow** and set `horizon_ref` to `nightly` or one of the dated tags in `catalog/horizon-versions.json` (for example, `nightly-2026-11-20`). `nightly` always resolves to the newest official Nightly release. Leave `horizon_source_repository` blank for upstream `horizon-rust/horizon`, or set it to `OWNER/REPO` to resolve the Nightly and build the launcher from a GitHub fork. Older versions can be built as core-only by setting `include_native_mods=false`. The workflow records the immutable source commit in its build manifest.
 
 ## Inputs
 
@@ -27,23 +27,24 @@ To build a version, open **Actions → Build Horizon Native Instance → Run wor
         instance.zip       # Horizon instance data
         horizon.zip        # accepted legacy filename
       mods/
-        *.hnmod            # original user-supplied bundles; kept for audit/backup
+        *.hmod             # registry source bundles; original user-supplied *.hnmod kept for audit
 
 The workflow fetches the current selected registry versions into `input/mods-latest/` on the runner. Original `input/mods/` files are not overwritten.
 
 The current requested mod IDs are:
 
-- appleskin
-- hud_plus
-- fast_items
-- fullbright_horizon
-- jade
-- jei
-- zoom
-- enchantmenthints
-- inventory_profiles
+- appleskin_hzn
+- freecam_plus
+- inventory_blur
+- map_preview
+- durability
+- chattimestamps
+- dynamicfps
+- centered_crosshair
+- gamma
+- imfast
 
-Freecam and Inventory Profiles are retained as candidates where present in the registry, but are omitted on Nightly `9f42064` because the official compatibility check found unresolved targets. The actual selected set is recorded in `registry-mod-selection` and the build manifest.
+Compatibility is pinned to the game build declared in the registry (`game: "26.3"`). The registry no longer publishes a per-commit native-health report, so the exact selected set is recorded in `registry-mod-selection` and the build manifest.
 
 ## Horizon runtime resources
 
@@ -57,6 +58,8 @@ Open **Actions → Build Horizon Native Instance → Run workflow**.
 
 - `instance_release_tag`: optional Release tag containing the instance backup.
 - `instance_asset_name`: backup filename, default `instance.zip`.
+- `mods_release_tag`: optional Release tag in this repository holding your own `.hmod` assets. It takes precedence over the registry, so you can build your own mods on a weak machine without a local Rust toolchain.
+- `mods_asset_pattern`: asset glob for `mods_release_tag`, default `*.hmod`.
 - `minecraft_version`: runtime version, default `26.3`; it must match the selected Nightly's lock.
 - Leave `minecraft_release_tag` blank for the normal Mojang download.
 
@@ -77,7 +80,7 @@ Extract the Windows or Linux artifact **once**. Its root contains:
 
 - `instances/horizon-native-<commit7>/...`: the actual instance game-home directory, ready to copy into Horizon's existing `GAME_HOME/instances/` folder.
 - `native-build/<target>/horizon-client[.exe]`: the platform-specific native client.
-- `build-inputs/mods/*.hnmod`: exact native-mod inputs used for provenance.
+- `build-inputs/mods/*.hmod`: exact native-mod inputs used for provenance.
 - `build-manifest.json`: source commit, instance archive checksum, file counts and SHA-256 hashes.
 - `README-INSTALL.txt`: platform-specific installation steps.
 
