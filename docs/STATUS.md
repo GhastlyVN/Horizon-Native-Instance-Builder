@@ -22,7 +22,7 @@ Implemented in the workflow:
 - Manual GitHub Actions workflow, read-only token, no secrets, Linux x86_64 and Windows x86_64 jobs.
 - A local-only guided build wizard checks the Horizon instance ZIP signature and generates the matching GitHub CLI dispatch command; it does not upload files or replace server-side validation.
 
-Still requires a real Actions run to certify:
+Still requires a real user machine to certify:
 
 - Whether the supplied Minecraft files contain every additional game file pinned by the selected Horizon release.
 - Whether the resulting binaries import and launch correctly on a user's machine with a compatible prepared base release.
