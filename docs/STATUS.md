@@ -18,6 +18,7 @@ Implemented in the workflow:
 - The workflow installs and prepares a published Horizon base, compiles the upstream horizon-client core directly, and invokes native-build only when optional mod bundles are present.
 - The Linux runner installs Fontconfig development headers required by the Rust fontconfig-sys dependency.
 - The actual platform-specific horizon-client binary is required and uploaded; a launcher-only compile is not counted as success.
+- The pinned Nightly's native build is a thin executable that loads its SDK libraries from beside itself. The collect step copies the version's shared libraries (`*.so*` on Linux, `*.dll` on Windows) and `native-mod-packages/` next to the client, fails when a native-mod build carries none, sets `LD_LIBRARY_PATH` for the Ubuntu 22.04 smoke test, and packages those files so an imported build can load them.
 - Manual GitHub Actions workflow, read-only token, no secrets, Linux x86_64 and Windows x86_64 jobs.
 - A local-only guided build wizard checks the Horizon instance ZIP signature and generates the matching GitHub CLI dispatch command; it does not upload files or replace server-side validation.
 

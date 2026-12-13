@@ -80,6 +80,7 @@ Extract the Windows or Linux artifact **once**. Its root contains:
 
 - `instances/horizon-native-<commit7>/...`: the actual instance game-home directory, ready to copy into Horizon's existing `GAME_HOME/instances/` folder.
 - `native-build/<target>/horizon-client[.exe]`: the platform-specific native client.
+- `native-build/<target>/*.so*` or `*.dll` plus `native-mod-packages/`: the runtime files the thin client loads from beside itself.
 - `build-inputs/mods/*.hmod`: exact native-mod inputs used for provenance.
 - `build-manifest.json`: source commit, instance archive checksum, file counts and SHA-256 hashes.
 - `README-INSTALL.txt`: platform-specific installation steps.
@@ -94,13 +95,18 @@ Extract the Windows or Linux artifact **once**. Its root contains:
        horizon-launcher instance select "horizon-native-<commit7>"
 
    Replace `<commit7>` with the exact folder name from the artifact. The JSON result supplies the real imported version tag; it is date- and binary-hash-based, not the Horizon source commit.
-3. Open Horizon Launcher. The new instance should appear in its instance list and use the imported native client.
+3. Copy the runtime files into that imported version's folder (`%APPDATA%\horizon-launcher\versions\$($build.imported)`, or `%HORIZON_LAUNCHER_HOME%\versions\$($build.imported)` when that variable is set):
+
+       Copy-Item "native-build/windows-x86_64/*.dll" (Join-Path $env:APPDATA "horizon-launcher/versions/$($build.imported)")
+       Copy-Item "native-build/windows-x86_64/native-mod-packages" (Join-Path $env:APPDATA "horizon-launcher/versions/$($build.imported)") -Recurse
+
+4. Open Horizon Launcher. The new instance should appear in its instance list and use the imported native client.
 
 The instance directory itself is a direct drop-in. The separate import and pin commands are required because Horizon stores native versions and instance metadata outside `GAME_HOME/instances/`; putting an executable inside the instance folder would not register it.
 
 ### Install on Linux
 
-Copy the extracted `instances/horizon-native-<commit7>` folder into `GAME_HOME/instances/`, then run the equivalent commands using `native-build/linux-x86_64/horizon-client`.
+Copy the extracted `instances/horizon-native-<commit7>` folder into `GAME_HOME/instances/`, then run the equivalent commands using `native-build/linux-x86_64/horizon-client`. The thin client also needs its runtime files: copy `native-build/linux-x86_64/*.so*` and `native-mod-packages/` into `${HORIZON_LAUNCHER_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/horizon-launcher}/versions/<imported tag>`, beside `horizon-client`.
 
 The Linux client is built on Ubuntu 22.04 and targets **GLIBC 2.35** or newer. CI rejects any artifact that needs a newer GLIBC symbol version and smoke-tests the binary in an `ubuntu:22.04` container; see [docs/LINUX-GLIBC-BASELINE.md](docs/LINUX-GLIBC-BASELINE.md) for the tested matrix. Distributions older than GLIBC 2.35 (Debian 11, Ubuntu 20.04) are not supported.
 
