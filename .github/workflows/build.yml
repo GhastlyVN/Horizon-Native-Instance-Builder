@@ -168,7 +168,7 @@ jobs:
         if: ${{ inputs.mods_release_tag == '' && inputs.include_native_mods == false }}
         run: |
           mkdir -p input/mods-latest
-          python -c 'import json, pathlib; pathlib.Path("build-report/registry-mods.json").write_text(json.dumps({"schema": 1, "horizon_commit": pathlib.Path("build-report/horizon-commit.txt").read_text().strip(), "selected": [], "skipped": [{"reason": "native mods disabled for this build"}]}, indent=2) + "\\n")'
+          python -c 'import json, pathlib; pathlib.Path("build-report/registry-mods.json").write_text(json.dumps({"schema": 1, "horizon_commit": pathlib.Path("build-report/horizon-commit.txt").read_text().strip(), "selected": [], "skipped": [{"reason": "native mods disabled for this build"}]}, indent=2) + chr(10))'
       - name: Verify selected registry native-mod extraction layout
         run: python scripts/extract_native_mods.py input/mods-latest --destination build-report/validated-native-mods-latest
       - uses: actions/upload-artifact@v4

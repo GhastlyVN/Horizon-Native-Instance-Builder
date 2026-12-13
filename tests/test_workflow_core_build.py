@@ -1,4 +1,8 @@
+import json
 import pathlib
+import subprocess
+import sys
+import tempfile
 import unittest
 
 
@@ -60,6 +64,26 @@ class CoreBuildWorkflowTests(unittest.TestCase):
         self.assertIn("native-mod-packages", workflow)
         self.assertIn('find native-runtime -maxdepth 1 -type f', workflow)
         self.assertIn("LD_LIBRARY_PATH=/runtime", workflow)
+
+
+    def test_core_only_registry_report_is_valid_json(self):
+        workflow = (
+            pathlib.Path(__file__).resolve().parents[1]
+            / ".github/workflows/build.yml"
+        ).read_text(encoding="utf-8")
+        run = next(
+            line.strip() for line in workflow.splitlines()
+            if 'write_text(json.dumps({"schema": 1, "horizon_commit"' in line
+        )
+        command = run.split("python -c '", 1)[1].rsplit("'", 1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = pathlib.Path(tmp, "build-report")
+            report.mkdir()
+            report.joinpath("horizon-commit.txt").write_text("abc1234\n")
+            subprocess.run([sys.executable, "-c", command], cwd=tmp, check=True)
+            data = json.loads(report.joinpath("registry-mods.json").read_text())
+        self.assertEqual(data["selected"], [])
+        self.assertEqual(data["horizon_commit"], "abc1234")
 
 
 if __name__ == "__main__":
