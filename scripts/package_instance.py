@@ -434,15 +434,18 @@ def package(instance: pathlib.Path, binary: pathlib.Path, mods: pathlib.Path,
                             "$HOME/.local/share}/horizon-launcher}/versions/<imported tag>"
                         )
                         kind = "*.so*"
-                    runtime_step = f"""
-RUNTIME FILES
+                    runtime_step = f"""4. RUNTIME FILES
 The native build under native-build/{target}/ is a thin executable: it loads its libraries from
 beside itself. After the import step prints the imported tag, copy the runtime files into that
 version's folder ({path_hint}):
   {kind}
   native-mod-packages/ (when present)
 Without them the client starts only for a static core build.
+
 """
+                    open_number = "5"
+                else:
+                    open_number = "4"
                 instructions = f"""Horizon drop-in instance
 
 Target: {target}
@@ -459,8 +462,8 @@ INSTALL
    $build = horizon-launcher --json import-build "native-build/{target}/{binary.name}" --trust-unsigned | ConvertFrom-Json
    horizon-launcher instance version "{instance_id}" $build.imported
    horizon-launcher instance select "{instance_id}"
-4. Open Horizon Launcher. The instance should appear in the instance list.
-{runtime_step}
+{runtime_step}{open_number}. Open Horizon Launcher. The instance should appear in the instance list.
+
 The instance's game files are now a real Horizon instances/<id> directory; no ZIP restore/import
 is required. The native build is installed in Horizon's separate version store and associated
 with this instance using Horizon's own CLI. The CLI returns the real imported version tag
