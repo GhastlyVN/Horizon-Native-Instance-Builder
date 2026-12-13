@@ -25,8 +25,8 @@ Implemented in the workflow:
 Still requires a real Actions run to certify:
 
 - Whether the supplied Minecraft files contain every additional game file pinned by the selected Horizon release.
-- Whether the cross-platform verification job completes successfully against actual native binaries.
-- Whether the selected native-mod bundles build successfully on both hosted platforms; the core-only path is independent of native mods. Registry `.hmod` selection, SHA-256 and `horizon-mod.toml` extraction were checked locally against the live registry, but the new `.hmod` layout was not fed to `horizon-launcher native-build` outside the workflow (no local Horizon toolchain); the first Actions run is the first end-to-end check.
 - Whether the resulting binaries import and launch correctly on a user's machine with a compatible prepared base release.
+
+Certified by Actions run [49052152050](https://github.com/GhastlyVN/Horizon-Native-Instance-Builder/actions/runs/49052152050): both target builds, the cross-platform verification job, the Ubuntu 22.04 `ldd` smoke test with the thin client's runtime libraries, and both drop-in instance ZIPs. That run also fed `.hmod` bundles to `horizon-launcher native-build` on Linux and Windows for the first time.
 
 The workflow intentionally does not sign in to a Minecraft account. If the Minecraft ZIP lacks matching game files, Horizon's prepare step must fail with its missing-file/ownership explanation; it must not silently substitute server-engine mode or report a launcher CLI compile as a successful native build.
