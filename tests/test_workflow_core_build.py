@@ -47,5 +47,20 @@ class CoreBuildWorkflowTests(unittest.TestCase):
         self.assertIn("Repackage the sources as an .hmod", workflow)
 
 
+    def test_native_mod_runtime_libraries_are_collected_and_loaded(self):
+        workflow = (
+            pathlib.Path(__file__).resolve().parents[1]
+            / ".github/workflows/build.yml"
+        ).read_text(encoding="utf-8")
+        # The prebuilt-game build is a thin client: its SDK libraries must travel
+        # beside the executable, or the Ubuntu smoke test's `ldd` finds nothing.
+        self.assertIn('VERSION_DIR="$(dirname "$candidate")"', workflow)
+        self.assertIn("-name '*.so*'", workflow)
+        self.assertIn("-name '*.dll'", workflow)
+        self.assertIn("native-mod-packages", workflow)
+        self.assertIn('find native-runtime -maxdepth 1 -type f', workflow)
+        self.assertIn("LD_LIBRARY_PATH=/runtime", workflow)
+
+
 if __name__ == "__main__":
     unittest.main()

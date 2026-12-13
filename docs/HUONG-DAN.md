@@ -62,6 +62,8 @@ Tải artifact `horizon-instance-windows-x86_64` và giải nén **một lần**
 
 - `instances/horizon-native-<commit7>/`: thư mục instance thật, chứa dữ liệu đã giải nén.
 - `native-build/windows-x86_64/horizon-client.exe`: native client.
+- `native-build/windows-x86_64/*.dll`: thư viện native client nạp từ cạnh chính nó.
+- `native-build/windows-x86_64/native-mod-packages/`: các gói mod native đã build.
 - `build-inputs/mods/`: các gói `.hmod` dùng để build.
 - `build-manifest.json`: checksum và thông tin nguồn build.
 - `README-INSTALL.txt`: hướng dẫn cài.
@@ -76,7 +78,13 @@ Thực hiện:
        horizon-launcher instance select "horizon-native-<commit7>"
 
    Thay `<commit7>` bằng đúng tên thư mục trong artifact. Lệnh đầu trả về tag imported thật theo ngày và hash binary; không được tự đoán tag từ commit Horizon.
-3. Mở Horizon Launcher. Instance mới sẽ xuất hiện trong danh sách và dùng native client vừa import.
+3. Native client là chương trình mỏng: chép `.dll` và `native-mod-packages/` vào đúng thư mục version vừa import:
+
+       $version = Join-Path (Join-Path $env:APPDATA 'horizon-launcher') "versions/$($build.imported)"
+       Copy-Item "native-build/windows-x86_64/*.dll" $version
+       Copy-Item "native-build/windows-x86_64/native-mod-packages" $version -Recurse
+
+4. Mở Horizon Launcher. Instance mới sẽ xuất hiện trong danh sách và dùng native client vừa import.
 
 **Lưu ý quan trọng:** thư mục game của instance nằm trong `GAME_HOME/instances/`, nhưng native version và metadata chọn version được Horizon lưu ở khu vực dữ liệu riêng. Vì vậy thư mục instance có thể chép thẳng vào `instances`, còn hai lệnh CLI là bước cần thiết để đăng ký native client và gắn nó với instance.
 
