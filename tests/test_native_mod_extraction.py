@@ -1,5 +1,4 @@
 import io
-import json
 import os
 import pathlib
 import shutil
@@ -16,16 +15,14 @@ from scripts.prepare import MAX_CENTRAL_DIRECTORY_BYTES, validate_zip
 
 
 class NativeModExtractionTests(unittest.TestCase):
-    def _bundle(self, path, root=""):
-        prefix = root + "/" if root else ""
-        manifest = {"id": "sample_mod", "horizon": "test"}
+    def _bundle(self, path):
         with zipfile.ZipFile(path, "w") as archive:
-            archive.writestr(prefix + "horizon-native.json", json.dumps(manifest))
             archive.writestr(
-                prefix + "mixins/sample_mod/horizon-mixin.toml",
-                '[mod]\nid = "sample_mod"\nversion = "1.0.0"\n',
+                "horizon-mod.toml",
+                'id = "sample_mod"\nname = "Sample"\nversion = "1.2.0"\n\n'
+                '[native]\ngame = "26.3"\n',
             )
-            archive.writestr(prefix + "mixins/sample_mod/src/lib.rs", "pub fn hook() {}\n")
+            archive.writestr("src/lib.rs", "pub fn hook() {}\n")
 
     def test_rejects_non_portable_component_lengths(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -58,7 +55,7 @@ class NativeModExtractionTests(unittest.TestCase):
     def test_extractor_uses_the_same_portable_path_limits(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
             with zipfile.ZipFile(archive, "a") as bundle:
                 bundle.writestr("a" * 256 + "/payload.bin", "x")
@@ -72,61 +69,57 @@ class NativeModExtractionTests(unittest.TestCase):
     def test_extracts_root_bundle(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
             result = extract_bundle(archive, root / "out")
-            self.assertTrue((result / "horizon-native.json").is_file())
-            self.assertTrue((result / "mixins/sample_mod/horizon-mixin.toml").is_file())
+            self.assertTrue((result / "horizon-mod.toml").is_file())
+            self.assertTrue((result / "src/lib.rs").is_file())
 
     def test_backslash_directory_entries_follow_validator_normalization(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
             with zipfile.ZipFile(archive, "a") as bundle:
-                bundle.writestr("mixins\\", "")
-                bundle.writestr("mixins\\sample_mod\\", "")
+                bundle.writestr("assets\\", "")
+                bundle.writestr("assets\\lang\\", "")
 
             result = extract_bundle(archive, root / "out")
 
-            self.assertTrue((result / "mixins/sample_mod/horizon-mixin.toml").is_file())
-            self.assertTrue((result / "mixins/sample_mod/src/lib.rs").is_file())
+            self.assertTrue((result / "horizon-mod.toml").is_file())
+            self.assertTrue((result / "src/lib.rs").is_file())
 
-    def test_strips_single_bundle_directory_prefix(self):
+    def test_requires_root_source_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
-            self._bundle(archive, "sample")
-            result = extract_bundle(archive, root / "out")
-            self.assertTrue((result / "horizon-native.json").is_file())
+            archive = root / "sample.hmod"
+            with zipfile.ZipFile(archive, "w") as bundle:
+                bundle.writestr("sample/horizon-mod.toml", 'id = "sample_mod"\n')
+                bundle.writestr("sample/src/lib.rs", "pub fn hook() {}\n")
+            with self.assertRaisesRegex(ValueError, "root horizon-mod.toml"):
+                extract_bundle(archive, root / "out")
 
     def test_rejects_duplicate_manifest_keys(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             with zipfile.ZipFile(archive, "w") as bundle:
-                bundle.writestr(
-                    "horizon-native.json",
-                    '{"id":"sample_mod","id":"sample_mod"}',
-                )
-                bundle.writestr(
-                    "mixins/sample_mod/horizon-mixin.toml",
-                    '[mod]\\nid = "sample_mod"\\n',
-                )
-            with self.assertRaisesRegex(ValueError, "duplicate JSON key: id"):
+                bundle.writestr("horizon-mod.toml", 'id = "sample_mod"\nid = "sample_mod"\n')
+                bundle.writestr("src/lib.rs", "pub fn hook() {}\n")
+            with self.assertRaisesRegex(ValueError, "invalid horizon-mod.toml"):
                 extract_bundle(archive, root / "out")
 
     def test_rejects_oversized_manifest_before_opening_member(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
             original_infolist = zipfile.ZipFile.infolist
 
             def oversized_manifest(instance):
                 entries = original_infolist(instance)
                 for info in entries:
-                    if info.filename == "horizon-native.json":
+                    if info.filename == "horizon-mod.toml":
                         info.file_size = MAX_MANIFEST_BYTES + 1
                 return entries
 
@@ -138,13 +131,13 @@ class NativeModExtractionTests(unittest.TestCase):
                     side_effect=AssertionError("oversized manifest must not be opened"),
                 ),
             ):
-                with self.assertRaisesRegex(ValueError, "native manifest exceeds size limit"):
+                with self.assertRaisesRegex(ValueError, "source manifest exceeds size limit"):
                     extract_bundle(archive, root / "out")
 
     def test_validation_and_extraction_share_one_open_archive(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
 
             with patch(
@@ -153,41 +146,38 @@ class NativeModExtractionTests(unittest.TestCase):
             ):
                 result = extract_bundle(archive, root / "out")
 
-            self.assertTrue((result / "horizon-native.json").is_file())
+            self.assertTrue((result / "horizon-mod.toml").is_file())
 
-    def test_rejects_mismatched_manifest_id_and_mixin_path(self):
+    def test_requires_native_section(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             with zipfile.ZipFile(archive, "w") as bundle:
-                bundle.writestr("horizon-native.json", '{"id":"sample_mod"}')
-                bundle.writestr("mixins/other/horizon-mixin.toml", '[mod]')
-            with self.assertRaisesRegex(ValueError, "expected mixins/sample_mod"):
+                bundle.writestr("horizon-mod.toml", 'id = "sample_mod"\nversion = "1.2.0"\n')
+            with self.assertRaisesRegex(ValueError, r"no \[native\] section"):
                 extract_bundle(archive, root / "out")
 
     def test_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             with zipfile.ZipFile(archive, "w") as bundle:
                 bundle.writestr("../outside.txt", "no")
-                bundle.writestr("horizon-native.json", '{"id":"sample_mod"}')
-                bundle.writestr("mixins/sample_mod/horizon-mixin.toml", '[mod]')
+                bundle.writestr("horizon-mod.toml", 'id = "sample_mod"\n')
             with self.assertRaisesRegex(ValueError, "Unsafe ZIP path"):
                 extract_bundle(archive, root / "out")
-
 
     def test_accepts_registry_versioned_bundle_names(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
             destination = root / "out"
-            for stem in ("appleskin-0.1.3", "mod_menu-1.0.0", "FreeCam_Plus-2.1"):
+            for stem in ("appleskin_hzn-0.2.0", "mod_menu-1.0.0", "FreeCam_Plus-2.1"):
                 with self.subTest(stem=stem):
-                    archive = root / f"{stem}.hnmod"
+                    archive = root / f"{stem}.hmod"
                     self._bundle(archive)
                     result = extract_bundle(archive, destination)
                     self.assertEqual(result.name, stem)
-                    self.assertTrue((result / "horizon-native.json").is_file())
+                    self.assertTrue((result / "horizon-mod.toml").is_file())
                     shutil.rmtree(result)
                     archive.unlink()
 
@@ -199,20 +189,20 @@ class NativeModExtractionTests(unittest.TestCase):
             destination = root / "out"
 
             for filename in (
-                "...hnmod",
-                "..hnmod",
-                ".hnmod",
-                "con.hnmod",
-                "nul.hnmod",
-                "com1.hnmod",
-                "con.1.0.hnmod",
-                "mod..v1.hnmod",
-                "mod.v1..hnmod",
+                "...hmod",
+                "..hmod",
+                ".hmod",
+                "con.hmod",
+                "nul.hmod",
+                "com1.hmod",
+                "con.1.0.hmod",
+                "mod..v1.hmod",
+                "mod.v1..hmod",
             ):
                 with self.subTest(filename=filename):
                     archive = root / filename
                     self._bundle(archive)
-                    with self.assertRaisesRegex(ValueError, "unsafe .hnmod filename"):
+                    with self.assertRaisesRegex(ValueError, "unsafe .hmod filename"):
                         extract_bundle(archive, destination)
                     self.assertTrue(archive.is_file())
                     archive.unlink()
@@ -223,7 +213,7 @@ class NativeModExtractionTests(unittest.TestCase):
     def test_rejects_casefold_alias_in_existing_destination(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
             destination = root / "out"
             alias = destination / "Sample"
@@ -242,13 +232,13 @@ class NativeModExtractionTests(unittest.TestCase):
             root = pathlib.Path(temp)
             source = root / "mods"
             source.mkdir()
-            self._bundle(source / "...hnmod")
+            self._bundle(source / "...hmod")
             destination = root / "out"
 
             with patch("sys.argv", [
                 "extract_native_mods.py", str(source), "--destination", str(destination)
             ]):
-                with self.assertRaisesRegex(ValueError, "unsafe .hnmod filename"):
+                with self.assertRaisesRegex(ValueError, "unsafe .hmod filename"):
                     main()
 
             self.assertFalse(destination.exists())
@@ -256,7 +246,7 @@ class NativeModExtractionTests(unittest.TestCase):
     def test_failed_extraction_removes_new_destination(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
             destination = root / "out"
 
@@ -264,7 +254,7 @@ class NativeModExtractionTests(unittest.TestCase):
 
             def fail_payload(instance, name, *args, **kwargs):
                 filename = getattr(name, "filename", name)
-                if filename == "mixins/sample_mod/src/lib.rs":
+                if filename == "src/lib.rs":
                     raise OSError("simulated member read failure")
                 return original_open(instance, name, *args, **kwargs)
 
@@ -274,11 +264,10 @@ class NativeModExtractionTests(unittest.TestCase):
 
             self.assertFalse(destination.exists())
 
-
     def test_failed_replacement_preserves_existing_bundle(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
             destination = root / "out"
             target = destination / "sample"
@@ -290,7 +279,7 @@ class NativeModExtractionTests(unittest.TestCase):
 
             def fail_payload(instance, name, *args, **kwargs):
                 filename = getattr(name, "filename", name)
-                if filename == "mixins/sample_mod/src/lib.rs":
+                if filename == "src/lib.rs":
                     raise OSError("simulated member read failure")
                 return original_open(instance, name, *args, **kwargs)
 
@@ -299,13 +288,13 @@ class NativeModExtractionTests(unittest.TestCase):
                     extract_bundle(archive, destination)
 
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "old bundle")
-            self.assertFalse((target / "horizon-native.json").exists())
+            self.assertFalse((target / "horizon-mod.toml").exists())
             self.assertEqual([path.name for path in destination.iterdir()], ["sample"])
 
     def test_failed_atomic_promotion_restores_previous_bundle(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
             destination = root / "out"
             target = destination / "sample"
@@ -314,7 +303,6 @@ class NativeModExtractionTests(unittest.TestCase):
             sentinel.write_text("old bundle", encoding="utf-8")
 
             original_replace = os.replace
-
             replace_calls = 0
 
             def fail_stage_promotion(source, dest):
@@ -338,7 +326,7 @@ class NativeModExtractionTests(unittest.TestCase):
     def test_rejects_actual_expansion_beyond_declared_size_and_preserves_target(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
             destination = root / "out"
             target = destination / "sample"
@@ -352,13 +340,13 @@ class NativeModExtractionTests(unittest.TestCase):
             def undersized_infolist(instance):
                 entries = original_infolist(instance)
                 for info in entries:
-                    if info.filename == "mixins/sample_mod/src/lib.rs":
+                    if info.filename == "src/lib.rs":
                         info.file_size = 1
                 return entries
 
             def expanded_open(instance, name, *args, **kwargs):
                 filename = getattr(name, "filename", name)
-                if filename == "mixins/sample_mod/src/lib.rs":
+                if filename == "src/lib.rs":
                     return io.BytesIO(b"payload larger than declared")
                 return original_open(instance, name, *args, **kwargs)
 
@@ -375,7 +363,7 @@ class NativeModExtractionTests(unittest.TestCase):
     def test_rejects_oversized_archive_before_zip_parsing(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
             destination = root / "out"
 
@@ -391,14 +379,12 @@ class NativeModExtractionTests(unittest.TestCase):
 
             self.assertFalse(destination.exists())
 
-
-
     def test_cli_extracts_valid_bundle_with_direct_execution_imports(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
             source = root / "mods"
             source.mkdir()
-            self._bundle(source / "sample.hnmod")
+            self._bundle(source / "sample.hmod")
             destination = root / "out"
             script = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "extract_native_mods.py"
 
@@ -417,15 +403,13 @@ class NativeModExtractionTests(unittest.TestCase):
             )
 
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue((destination / "sample" / "horizon-native.json").is_file())
-            self.assertTrue((destination / "sample" / "mixins/sample_mod/horizon-mixin.toml").is_file())
-
-
+            self.assertTrue((destination / "sample" / "horizon-mod.toml").is_file())
+            self.assertTrue((destination / "sample" / "src/lib.rs").is_file())
 
     def test_rejects_oversized_central_directory_before_zip_parsing(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             archive.write_bytes(
                 struct.pack(
                     "<4s4H2LH",
@@ -447,14 +431,12 @@ class NativeModExtractionTests(unittest.TestCase):
 
             self.assertFalse(destination.exists())
 
-
-
     def test_rejects_symlink_archive_input_before_zip_parsing(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._bundle(archive)
-            alias = root / "alias.hnmod"
+            alias = root / "alias.hmod"
             try:
                 alias.symlink_to(archive)
             except (OSError, NotImplementedError) as error:
@@ -473,7 +455,7 @@ class NativeModExtractionTests(unittest.TestCase):
     def test_extract_bundle_refuses_fifo_before_opening_it(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            fifo = root / "sample.hnmod"
+            fifo = root / "sample.hmod"
             os.mkfifo(fifo)
             with patch(
                 "scripts.extract_native_mods.os.open",
@@ -486,8 +468,8 @@ class NativeModExtractionTests(unittest.TestCase):
     def test_extract_bundle_refuses_symlink_archive_path(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
-            alias = root / "sample-link.hnmod"
+            archive = root / "sample.hmod"
+            alias = root / "sample-link.hmod"
             self._bundle(archive)
             try:
                 alias.symlink_to(archive)

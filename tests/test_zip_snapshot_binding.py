@@ -3,6 +3,7 @@ import json
 import os
 import pathlib
 import tempfile
+import tomllib
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -13,14 +14,13 @@ from scripts.extract_native_mods import extract_bundle
 
 class ZipSnapshotBindingTests(unittest.TestCase):
     def _write_bundle(self, path):
-        manifest = {"id": "sample_mod", "horizon": "AAAA"}
         with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
-            archive.writestr("horizon-native.json", json.dumps(manifest))
             archive.writestr(
-                "mixins/sample_mod/horizon-mixin.toml",
-                '[mod]\nid = "sample_mod"\nversion = "1.0.0"\n',
+                "horizon-mod.toml",
+                'id = "sample_mod"\nname = "Sample"\nversion = "1.0.0"\n'
+                'note = "AAAA"\n\n[native]\ngame = "26.3"\n',
             )
-            archive.writestr("mixins/sample_mod/src/lib.rs", "pub fn hook() {}\n")
+            archive.writestr("src/lib.rs", "pub fn hook() {}\n")
 
     def _mutate_after_validation(self, path):
         original = prepare.validate_zip_archive
@@ -58,21 +58,19 @@ class ZipSnapshotBindingTests(unittest.TestCase):
     def test_native_extraction_uses_the_snapshot_after_in_place_mutation(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            archive = root / "sample.hnmod"
+            archive = root / "sample.hmod"
             self._write_bundle(archive)
             destination = root / "out"
             with patch.object(
                 prepare, "validate_zip_archive", self._mutate_after_validation(archive)
             ):
                 extract_bundle(archive, destination)
-            written = (destination / "sample" / "horizon-native.json").read_text(
-                encoding="utf-8"
+            written = tomllib.loads(
+                (destination / "sample" / "horizon-mod.toml").read_text(encoding="utf-8")
             )
-            self.assertEqual(json.loads(written)["horizon"], "AAAA")
+            self.assertEqual(written["note"], "AAAA")
             self.assertIn(b"BBBB", archive.read_bytes())
-            self.assertTrue(
-                (destination / "sample" / "mixins/sample_mod/src/lib.rs").is_file()
-            )
+            self.assertTrue((destination / "sample" / "src/lib.rs").is_file())
 
     def test_prepare_manifest_records_the_snapshot_not_the_mutated_path(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -82,7 +80,7 @@ class ZipSnapshotBindingTests(unittest.TestCase):
                 archive.writestr("game/versions/1/1.json", "AAAA")
             mods = root / "mods"
             mods.mkdir()
-            self._write_bundle(mods / "sample.hnmod")
+            self._write_bundle(mods / "sample.hmod")
             report = root / "build-report"
             original = instance.read_bytes()
             with (
@@ -104,7 +102,7 @@ class ZipSnapshotBindingTests(unittest.TestCase):
                 manifest["instance"]["sha256"], hashlib.sha256(original).hexdigest()
             )
             self.assertEqual(
-                manifest["mods"][0]["bytes"], (mods / "sample.hnmod").stat().st_size
+                manifest["mods"][0]["bytes"], (mods / "sample.hmod").stat().st_size
             )
             self.assertNotEqual(instance.read_bytes(), original)
 

@@ -180,6 +180,26 @@ def _member_is_directory(info: zipfile.ZipInfo) -> bool:
     return info.is_dir() or info.filename.replace(chr(92), "/").endswith("/")
 
 
+_LIBRARY_NAME = re.compile(r"\.(?:so(?:\.[0-9]+)*|dll|dylib)$")
+
+
+def _runtime_files(binary: pathlib.Path) -> list[pathlib.Path]:
+    """The shared libraries and native-mod packages a thin client loads from beside itself."""
+    files = [
+        path
+        for path in sorted(binary.parent.iterdir(), key=lambda entry: entry.name)
+        if path.name != binary.name and _LIBRARY_NAME.search(path.name) and path.is_file()
+    ]
+    packages = binary.parent / "native-mod-packages"
+    if packages.is_dir():
+        files.extend(sorted(path for path in packages.rglob("*") if path.is_file()))
+    return files
+
+
+def _runtime_arcname(target: str, binary: pathlib.Path, path: pathlib.Path) -> str:
+    return f"native-build/{target}/" + path.relative_to(binary.parent).as_posix()
+
+
 def _validate_portable_basename(name: str, description: str) -> None:
     if (
         not name
@@ -307,7 +327,8 @@ def package(instance: pathlib.Path, binary: pathlib.Path, mods: pathlib.Path,
             raise ValueError("binary_sha256 must be 64 hexadecimal characters")
     instance_id = f"horizon-native-{horizon_commit[:7]}"
     mod_files = []
-    for candidate in sorted(mods.glob("*.hnmod")):
+    candidates = sorted([*mods.glob("*.hmod"), *mods.glob("*.hnmod")])
+    for candidate in candidates:
         try:
             metadata = candidate.lstat()
         except OSError as error:
@@ -318,10 +339,11 @@ def package(instance: pathlib.Path, binary: pathlib.Path, mods: pathlib.Path,
                 f"(symlinks and special files are refused): {candidate}"
             )
         mod_files.append(candidate)
+    runtime_files = _runtime_files(binary)
     _validate_portable_basename(binary.name, "Native client")
     for mod in mod_files:
         _validate_portable_basename(mod.name, "Native mod")
-    output = _reject_output_aliases(output, [instance, binary, *mod_files])
+    output = _reject_output_aliases(output, [instance, binary, *mod_files, *runtime_files])
 
     output.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
@@ -347,6 +369,7 @@ def package(instance: pathlib.Path, binary: pathlib.Path, mods: pathlib.Path,
             ]
             generated_paths.extend(
                 [f"native-build/{target}/{binary.name}"]
+                + [_runtime_arcname(target, binary, path) for path in runtime_files]
                 + [f"build-inputs/mods/{mod.name}" for mod in mod_files]
                 + ["build-manifest.json", "README-INSTALL.txt"]
             )
@@ -368,6 +391,14 @@ def package(instance: pathlib.Path, binary: pathlib.Path, mods: pathlib.Path,
                     stack.enter_context(stream)
                     mod_inputs.append((mod, stream, metadata))
 
+                runtime_inputs = []
+                for path in runtime_files:
+                    stream, metadata = _open_regular_file_no_follow(
+                        path, "Native runtime input"
+                    )
+                    stack.enter_context(stream)
+                    runtime_inputs.append((path, stream, metadata))
+
                 manifest = {
                     "schema": 2,
                     "package": "Horizon drop-in instance",
@@ -385,9 +416,36 @@ def package(instance: pathlib.Path, binary: pathlib.Path, mods: pathlib.Path,
                         "sha256": None,
                         "bytes": binary_before.st_size,
                         "imported_version_prefix": "imported-",
+                        "runtime": [],
                     },
                     "mods": [],
                 }
+                runtime_step = ""
+                if runtime_files:
+                    if target == "windows-x86_64":
+                        path_hint = (
+                            r"%APPDATA%\horizon-launcher\versions\<imported tag>, or "
+                            r"%HORIZON_LAUNCHER_HOME%\versions\<imported tag> when that is set"
+                        )
+                        kind = "*.dll"
+                    else:
+                        path_hint = (
+                            "${HORIZON_LAUNCHER_HOME:-${XDG_DATA_HOME:-"
+                            "$HOME/.local/share}/horizon-launcher}/versions/<imported tag>"
+                        )
+                        kind = "*.so*"
+                    runtime_step = f"""4. RUNTIME FILES
+The native build under native-build/{target}/ is a thin executable: it loads its libraries from
+beside itself. After the import step prints the imported tag, copy the runtime files into that
+version's folder ({path_hint}):
+  {kind}
+  native-mod-packages/ (when present)
+Without them the client starts only for a static core build.
+
+"""
+                    open_number = "5"
+                else:
+                    open_number = "4"
                 instructions = f"""Horizon drop-in instance
 
 Target: {target}
@@ -404,7 +462,7 @@ INSTALL
    $build = horizon-launcher --json import-build "native-build/{target}/{binary.name}" --trust-unsigned | ConvertFrom-Json
    horizon-launcher instance version "{instance_id}" $build.imported
    horizon-launcher instance select "{instance_id}"
-4. Open Horizon Launcher. The instance should appear in the instance list.
+{runtime_step}{open_number}. Open Horizon Launcher. The instance should appear in the instance list.
 
 The instance's game files are now a real Horizon instances/<id> directory; no ZIP restore/import
 is required. The native build is installed in Horizon's separate version store and associated
@@ -457,6 +515,17 @@ Native builds execute with your user permissions. Only import builds and mods yo
                                 raise ValueError(f"Native mod changed while packaging: {mod}")
                             manifest["mods"].append({
                                 "file": mod.name, "sha256": mod_hash, "bytes": mod_bytes
+                            })
+
+                        for path, stream, before in runtime_inputs:
+                            arcname = _runtime_arcname(target, binary, path)
+                            runtime_hash, runtime_bytes = _copy_stream_to_zip(
+                                archive, arcname, stream, before
+                            )
+                            if _file_identity(before) != _file_identity(os.fstat(stream.fileno())):
+                                raise ValueError(f"Native runtime file changed while packaging: {path}")
+                            manifest["native_client"]["runtime"].append({
+                                "file": arcname, "sha256": runtime_hash, "bytes": runtime_bytes
                             })
 
                         if _file_identity(instance_before) != _file_identity(

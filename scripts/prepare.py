@@ -623,17 +623,24 @@ def main():
         raise SystemExit(f"Missing Horizon instance ZIP: {instance}")
     with open_zip_snapshot(instance) as (instance_zip, instance_bytes, instance_sha):
         count, _ = validate_zip(instance_zip)
-    mods = sorted(p for p in mods_dir.glob("*.hnmod") if p.is_file())
+    mods = sorted(
+        p for p in mods_dir.glob("*")
+        if p.is_file() and p.suffix.lower() in (".hmod", ".hnmod")
+    )
     if not mods:
-        print(f"No .hnmod files found in {mods_dir}; validating a core-only Horizon build.")
+        print(f"No .hmod/.hnmod files found in {mods_dir}; validating a core-only Horizon build.")
     records = []
     for mod in mods:
         with open_zip_snapshot(mod) as (mod_zip, mod_bytes, mod_sha):
             _, mod_names = validate_zip(mod_zip)
-            if not any(n.endswith("horizon-native.json") for n in mod_names):
-                raise SystemExit(f"{mod.name}: missing horizon-native.json")
-            if not any(n.endswith("horizon-mixin.toml") for n in mod_names):
-                raise SystemExit(f"{mod.name}: missing horizon-mixin.toml")
+            if mod.suffix.lower() == ".hmod":
+                if "horizon-mod.toml" not in mod_names:
+                    raise SystemExit(f"{mod.name}: missing root horizon-mod.toml")
+            else:
+                if not any(n.endswith("horizon-native.json") for n in mod_names):
+                    raise SystemExit(f"{mod.name}: missing horizon-native.json")
+                if not any(n.endswith("horizon-mixin.toml") for n in mod_names):
+                    raise SystemExit(f"{mod.name}: missing horizon-mixin.toml")
             records.append({
                 "file": mod.name,
                 "bytes": mod_bytes,

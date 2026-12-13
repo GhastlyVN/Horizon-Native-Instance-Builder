@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Safely unpack .hnmod ZIP bundles into the directory layout Horizon expects."""
+"""Safely unpack .hmod source ZIP bundles into the directory layout Horizon expects."""
 import argparse
 import contextlib
-import json
 import os
 import pathlib
 import re
 import shutil
 import stat
+import tomllib
 import unicodedata
 import tempfile
 import uuid
@@ -34,7 +34,7 @@ except ModuleNotFoundError:  # direct execution: python scripts/extract_native_m
 
 
 MOD_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}")
-# Bundle filenames follow the registry convention <mod-id>-<version>.hnmod, so dots
+# Bundle filenames follow the registry convention <mod-id>-<version>.hmod, so dots
 # are allowed here. The first character must be alphanumeric, which excludes ".",
 # ".." and hidden-file aliases.
 BUNDLE_STEM = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
@@ -62,15 +62,6 @@ def _filesystem_collision_key(value: str) -> str:
     return unicodedata.normalize("NFC", value).casefold()
 
 
-def _reject_duplicate_json_keys(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON key: {key}")
-        result[key] = value
-    return result
-
-
 
 @contextlib.contextmanager
 def _open_bounded_zip(archive_path: pathlib.Path):
@@ -85,29 +76,25 @@ def extract_bundle(archive_path: pathlib.Path, destination: pathlib.Path) -> pat
     # Keep it to the same portable identifier grammar as a native mod ID before any writes.
     stem = archive_path.stem
     if (
-        archive_path.suffix.lower() != ".hnmod"
+        archive_path.suffix.lower() != ".hmod"
         or not BUNDLE_STEM.fullmatch(stem)
         or ".." in stem
         or stem.endswith(".")
         or stem.split(".", 1)[0].upper() in WINDOWS_RESERVED_NAMES
     ):
-        raise ValueError(f"{archive_path.name}: unsafe .hnmod filename")
+        raise ValueError(f"{archive_path.name}: unsafe .hmod filename")
 
     try:
         with _open_bounded_zip(archive_path) as bundle:
             # Validate and extract through this exact open archive; never reopen the path.
             _, names = validate_zip(bundle)
-            native = [name for name in names if pathlib.PurePosixPath(name).name == "horizon-native.json"]
-            mixins = [name for name in names if pathlib.PurePosixPath(name).name == "horizon-mixin.toml"]
-            if len(native) != 1 or len(mixins) != 1:
+            manifests = [name for name in names if name == "horizon-mod.toml"]
+            if len(manifests) != 1:
                 raise ValueError(
-                    f"{archive_path.name}: expected exactly one horizon-native.json and one "
-                    "horizon-mixin.toml; validate the .hnmod bundle layout"
+                    f"{archive_path.name}: expected exactly one root horizon-mod.toml; "
+                    "validate the .hmod source bundle layout"
                 )
 
-            native_path = pathlib.PurePosixPath(native[0])
-            root_prefix = native_path.parent.as_posix()
-            root_prefix = "" if root_prefix == "." else root_prefix + "/"
             entries = bundle.infolist()
             if not entries:
                 raise ValueError(f"{archive_path.name}: empty ZIP archive")
@@ -123,38 +110,37 @@ def extract_bundle(archive_path: pathlib.Path, destination: pathlib.Path) -> pat
                 "/".join(pathlib.PurePosixPath(info.filename.replace(chr(92), "/")).parts): info
                 for info in entries
             }
-            native_info = members.get(native[0])
-            if native_info is None:
-                raise ValueError(f"{archive_path.name}: native manifest entry could not be resolved")
-            if native_info.file_size < 0 or native_info.file_size > MAX_MANIFEST_BYTES:
+            manifest_info = members.get(manifests[0])
+            if manifest_info is None:
+                raise ValueError(f"{archive_path.name}: source manifest entry could not be resolved")
+            if manifest_info.file_size < 0 or manifest_info.file_size > MAX_MANIFEST_BYTES:
                 raise ValueError(
-                    f"{archive_path.name}: native manifest exceeds size limit "
-                    f"({MAX_MANIFEST_BYTES} bytes): {native[0]}"
+                    f"{archive_path.name}: source manifest exceeds size limit "
+                    f"({MAX_MANIFEST_BYTES} bytes): {manifests[0]}"
                 )
-            with bundle.open(native_info) as manifest_stream:
+            with bundle.open(manifest_info) as manifest_stream:
                 raw_manifest = manifest_stream.read(MAX_MANIFEST_BYTES + 1)
             if len(raw_manifest) > MAX_MANIFEST_BYTES:
                 raise ValueError(
-                    f"{archive_path.name}: native manifest exceeds size limit "
-                    f"({MAX_MANIFEST_BYTES} bytes): {native[0]}"
+                    f"{archive_path.name}: source manifest exceeds size limit "
+                    f"({MAX_MANIFEST_BYTES} bytes): {manifests[0]}"
                 )
-            if len(raw_manifest) != native_info.file_size:
+            if len(raw_manifest) != manifest_info.file_size:
                 raise ValueError(
-                    f"{archive_path.name}: native manifest size does not match its ZIP metadata"
+                    f"{archive_path.name}: source manifest size does not match its ZIP metadata"
                 )
-            manifest = json.loads(
-                raw_manifest, object_pairs_hook=_reject_duplicate_json_keys
-            )
+            try:
+                manifest = tomllib.loads(raw_manifest.decode("utf-8"))
+            except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+                raise ValueError(f"{archive_path.name}: invalid horizon-mod.toml: {error}") from error
             if not isinstance(manifest, dict):
-                raise ValueError(f"{archive_path.name}: horizon-native.json must contain a JSON object")
+                raise ValueError(f"{archive_path.name}: horizon-mod.toml must contain a table")
             mod_id = manifest.get("id")
             if not isinstance(mod_id, str) or not MOD_ID.fullmatch(mod_id):
                 raise ValueError(f"{archive_path.name}: invalid or missing native mod id")
-            expected_mixin = root_prefix + f"mixins/{mod_id}/horizon-mixin.toml"
-            if expected_mixin not in mixins:
-                raise ValueError(
-                    f"{archive_path.name}: expected {expected_mixin} to match native mod id {mod_id!r}"
-                )
+            if not isinstance(manifest.get("native"), dict):
+                raise ValueError(f"{archive_path.name}: horizon-mod.toml has no [native] section")
+            root_prefix = ""
 
             if _is_link_or_reparse_point(destination):
                 raise ValueError(f"{destination}: symlink extraction destination refused")
@@ -233,10 +219,8 @@ def extract_bundle(archive_path: pathlib.Path, destination: pathlib.Path) -> pat
                                 f"{archive_path.name}: ZIP member size does not match its declared size: {name}"
                             )
     
-                    if not (staging / "horizon-native.json").is_file():
-                        raise ValueError(f"{archive_path.name}: native manifest was not extracted at bundle root")
-                    if not (staging / f"mixins/{mod_id}/horizon-mixin.toml").is_file():
-                        raise ValueError(f"{archive_path.name}: mixin manifest was not extracted")
+                    if not (staging / "horizon-mod.toml").is_file():
+                        raise ValueError(f"{archive_path.name}: source manifest was not extracted at bundle root")
     
                     backup = None
                     if target.exists():
@@ -264,7 +248,7 @@ def extract_bundle(archive_path: pathlib.Path, destination: pathlib.Path) -> pat
                     except OSError:
                         # Another process may have populated the directory; never remove it.
                         pass
-    except (zipfile.BadZipFile, json.JSONDecodeError, UnicodeDecodeError) as error:
+    except (zipfile.BadZipFile, UnicodeDecodeError) as error:
         raise ValueError(f"{archive_path.name}: invalid native mod archive: {error}") from error
 
 
@@ -273,9 +257,9 @@ def main() -> None:
     parser.add_argument("source", type=pathlib.Path, nargs="?", default=pathlib.Path("input/mods"))
     parser.add_argument("--destination", type=pathlib.Path, default=pathlib.Path("input/mods-unpacked"))
     args = parser.parse_args()
-    archives = sorted(args.source.glob("*.hnmod")) if args.source.is_dir() else []
+    archives = sorted(args.source.glob("*.hmod")) if args.source.is_dir() else []
     if not archives:
-        print("No .hnmod bundles supplied; Core Build will produce the unmodified Horizon client.")
+        print("No .hmod bundles supplied; Core Build will produce the unmodified Horizon client.")
         return
     extracted = [extract_bundle(path, args.destination) for path in archives]
     print(f"Extracted {len(extracted)} native mod bundle(s): " + ", ".join(p.name for p in extracted))

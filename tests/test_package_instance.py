@@ -99,6 +99,40 @@ class PackageInstanceTests(unittest.TestCase):
                 )
                 self.assertIsNone(archive.testzip())
 
+    def test_package_carries_the_runtime_files_a_thin_client_loads(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            instance = root / "instance.zip"
+            with zipfile.ZipFile(instance, "w") as archive:
+                archive.writestr("options.txt", "renderDistance:8")
+            binary = root / "horizon-client"
+            binary.write_bytes(b"thin client")
+            (root / "libhorizon_core.so").write_bytes(b"core library")
+            package_file = root / "native-mod-packages" / "appleskin_hzn" / "mod.hmod"
+            package_file.parent.mkdir(parents=True)
+            package_file.write_bytes(b"mod package")
+            mods = root / "mods"
+            mods.mkdir()
+            output = root / "bundle.zip"
+
+            result = package(instance, binary, mods, "linux-x86_64", "b" * 40, output)
+
+            self.assertEqual(
+                sorted(entry["file"] for entry in result["native_client"]["runtime"]),
+                [
+                    "native-build/linux-x86_64/libhorizon_core.so",
+                    "native-build/linux-x86_64/native-mod-packages/appleskin_hzn/mod.hmod",
+                ],
+            )
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(
+                    archive.read("native-build/linux-x86_64/libhorizon_core.so"),
+                    b"core library",
+                )
+                readme = archive.read("README-INSTALL.txt").decode()
+                self.assertIn("RUNTIME FILES", readme)
+                self.assertIn("*.so*", readme)
+
     def _inputs(self, root: Path):
         instance = root / "instance.zip"
         with zipfile.ZipFile(instance, "w") as archive:
