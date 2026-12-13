@@ -13,14 +13,14 @@ from scripts.resolve_horizon_revision import (
 )
 
 
-def github_release(tag="nightly", commit="a" * 40):
+def github_release(tag="elyby-nightly", commit="a" * 40):
     return {
         "tag_name": tag,
         "name": f"Nightly {tag}",
         "prerelease": True,
         "published_at": "2026-11-13T07:47:16Z",
         "target_commitish": commit,
-        "html_url": f"https://github.com/horizon-rust/horizon/releases/tag/{tag}",
+        "html_url": f"https://github.com/GhastlyVN/horizon/releases/tag/{tag}",
     }
 
 
@@ -28,15 +28,15 @@ class ResolveHorizonRevisionTests(unittest.TestCase):
     def test_defaults_to_upstream(self):
         self.assertEqual(
             release_api(UPSTREAM_REPOSITORY),
-            "https://api.github.com/repos/horizon-rust/horizon/releases/tags/",
+            "https://api.github.com/repos/GhastlyVN/horizon/releases/tags/",
         )
 
     def test_custom_repository_is_used_and_recorded(self):
         response = io.BytesIO(json.dumps(github_release()).encode())
         with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response) as opened:
-            release = fetch_release("nightly", "GhastlyVN/horizon")
+            release = fetch_release("elyby-nightly", "GhastlyVN/horizon")
         opened.assert_called_once_with(
-            "https://api.github.com/repos/GhastlyVN/horizon/releases/tags/nightly"
+            "https://api.github.com/repos/GhastlyVN/horizon/releases/tags/elyby-nightly"
         )
         self.assertEqual(release["repository"], "GhastlyVN/horizon")
 
@@ -45,6 +45,14 @@ class ResolveHorizonRevisionTests(unittest.TestCase):
         with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response):
             release = fetch_release("elyby-nightly", "GhastlyVN/horizon")
         self.assertEqual(release["tag"], "elyby-nightly")
+
+    def test_dated_elyby_nightly_tag_with_commit_suffix_is_supported(self):
+        response = io.BytesIO(
+            json.dumps(github_release("elyby-nightly-2026-11-22-f1bb66f")).encode()
+        )
+        with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response):
+            release = fetch_release("elyby-nightly-2026-11-22-f1bb66f", "GhastlyVN/horizon")
+        self.assertEqual(release["tag"], "elyby-nightly-2026-11-22-f1bb66f")
 
     def test_invalid_repository_is_rejected_before_network(self):
         with mock.patch("scripts.resolve_horizon_revision.open_url") as opened:
@@ -58,7 +66,7 @@ class ResolveHorizonRevisionTests(unittest.TestCase):
             output = Path(temp) / "commit.txt"
             report = Path(temp) / "nightly.json"
             argv = [
-                "resolve", "--repository", "GhastlyVN/horizon", "--ref", "nightly",
+                "resolve", "--repository", "GhastlyVN/horizon", "--ref", "elyby-nightly",
                 "--output", str(output), "--report", str(report),
             ]
             with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response):
@@ -73,8 +81,8 @@ class ResolveHorizonRevisionTests(unittest.TestCase):
             Path(__file__).resolve().parents[1] / ".github/workflows/build.yml"
         ).read_text(encoding="utf-8")
         block = workflow.split("horizon_source_repository:", 1)[1].split("include_native_mods:", 1)[0]
-        self.assertIn("blank = upstream horizon-rust/horizon", block)
-        self.assertIn('default: ""', block)
+        self.assertIn("default GhastlyVN/horizon", block)
+        self.assertIn('default: "GhastlyVN/horizon"', block)
         self.assertIn('required: false', block)
         self.assertIn('--repository "$HORIZON_SOURCE_REPOSITORY"', workflow)
 

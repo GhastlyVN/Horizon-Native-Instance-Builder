@@ -16,9 +16,13 @@ try:
 except ModuleNotFoundError:  # direct execution: python scripts/resolve_horizon_revision.py
     from github_api import open_url, read_json_limited
 
-UPSTREAM_REPOSITORY = "horizon-rust/horizon"
+UPSTREAM_REPOSITORY = "GhastlyVN/horizon"
 REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-REF = re.compile(r"^(?:nightly|elyby-nightly)(?:-\d{4}-\d{2}-\d{2})?$")
+# `elyby-nightly` is the mutable latest tag on the accessible fork;
+# `elyby-nightly-YYYY-MM-DD-<commit7>` are dated immutable tags whose suffix
+# is the upstream Horizon source commit (7 hex chars). The legacy `nightly`
+# tag is kept for upstream compatibility once horizon-rust/horizon is reachable.
+REF = re.compile(r"^(?:nightly|elyby-nightly)(?:-\d{4}-\d{2}-\d{2}(?:-[0-9a-f]{7})?)?$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 
 

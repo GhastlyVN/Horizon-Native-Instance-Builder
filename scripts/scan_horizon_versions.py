@@ -16,10 +16,13 @@ try:
 except ModuleNotFoundError:  # direct execution: python scripts/scan_horizon_versions.py
     from github_api import open_url, read_json_limited
 
-API = "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=100"
+API = "https://api.github.com/repos/GhastlyVN/horizon/releases?per_page=100"
 SHA = re.compile(r"^[0-9a-f]{40}$")
-NIGHTLY_TAG = re.compile(r"^nightly(?:-\d{4}-\d{2}-\d{2})?$")
-ASSET = re.compile(r"^horizon-(?:linux-x86_64|windows-x64|macos-(?:arm64|x64))\.(?:tar\.gz|zip)$")
+# The canonical Nightly channel on the accessible fork: `elyby-nightly` is the
+# mutable latest tag; `elyby-nightly-YYYY-MM-DD-<commit7>` are dated immutable
+# tags whose suffix is the upstream Horizon source commit.
+NIGHTLY_TAG = re.compile(r"^elyby-nightly(?:-\d{4}-\d{2}-\d{2}-[0-9a-f]{7})?$")
+ASSET = re.compile(r"^horizon-(?:linux-x86_64|windows-x64|macos-(?:arm64|x64)|windows-x64)\.(?:tar\.gz|zip)$")
 
 
 def _github_https_url(value: str) -> bool:

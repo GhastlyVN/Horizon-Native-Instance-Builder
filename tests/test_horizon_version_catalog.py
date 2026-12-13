@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,11 +16,11 @@ def release(tag, commit, date="2026-11-13T07:47:16Z", assets=True):
         "prerelease": True,
         "published_at": date,
         "target_commitish": commit,
-        "html_url": f"https://github.com/horizon-rust/horizon/releases/tag/{tag}",
+        "html_url": f"https://github.com/GhastlyVN/horizon/releases/tag/{tag}",
         "assets": ([{
-            "name": "horizon-linux-x86_64.tar.gz",
+            "name": "horizon-windows-x64.zip",
             "size": 123,
-            "browser_download_url": "https://github.com/horizon-rust/horizon/releases/download/nightly/horizon-linux-x86_64.tar.gz",
+            "browser_download_url": "https://github.com/GhastlyVN/horizon/releases/download/elyby-nightly/horizon-windows-x64.zip",
         }] if assets else []),
     }
 
@@ -28,59 +29,61 @@ class HorizonVersionCatalogTests(unittest.TestCase):
     def test_catalog_includes_only_installable_nightly_releases(self):
         sha = "a" * 40
         items = [
-            release("nightly", sha),
-            release("nightly-2026-11-08", "b" * 40, "2026-11-08T10:00:00Z"),
+            release("elyby-nightly", sha),
+            release("elyby-nightly-2026-11-08", "b" * 40, "2026-11-08T10:00:00Z"),
             {**release("launcher@0.2.66", "c" * 40), "prerelease": False},
-            release("nightly-2026-11-01", "d" * 40, assets=False),
+            release("elyby-nightly-2026-11-01", "d" * 40, assets=False),
         ]
         result = build_catalog(items, 20)
-        self.assertEqual([x["tag"] for x in result["versions"]], ["nightly", "nightly-2026-11-08"])
+        self.assertEqual([x["tag"] for x in result["versions"]], ["elyby-nightly"])
         self.assertEqual(result["versions"][0]["install_tag"], "nightly-2026-11-13-aaaaaaa")
 
     def test_skips_releases_with_non_string_tag(self):
-        malformed = release("nightly", "b" * 40)
+        malformed = release("elyby-nightly", "b" * 40)
         malformed["tag_name"] = None
-        result = build_catalog([malformed, release("nightly", "a" * 40)], 20)
-        self.assertEqual([x["tag"] for x in result["versions"]], ["nightly"])
+        result = build_catalog([malformed, release("elyby-nightly", "a" * 40)], 20)
+        self.assertEqual([x["tag"] for x in result["versions"]], ["elyby-nightly"])
 
     def test_refuses_release_without_full_source_commit(self):
         with self.assertRaisesRegex(ValueError, "immutable source commit"):
-            build_catalog([release("nightly", "not-a-sha")], 20)
+            build_catalog([release("elyby-nightly", "not-a-sha")], 20)
 
     def test_refuses_asset_urls_outside_github_release_downloads(self):
         for url in (
-            "http://github.com/horizon-rust/horizon/releases/download/nightly/horizon-linux-x86_64.tar.gz",
-            "https://evil.example/horizon-linux-x86_64.tar.gz",
-            "https://github.com/horizon-rust/horizon/releases/download/nightly/wrong.tar.gz",
+            "http://github.com/GhastlyVN/horizon/releases/download/elyby-nightly/horizon-windows-x64.zip",
+            "https://evil.example/horizon-windows-x64.zip",
+            "https://github.com/GhastlyVN/horizon/releases/download/elyby-nightly/wrong.zip",
         ):
-            item = release("nightly", "a" * 40)
+            item = release("elyby-nightly", "a" * 40)
             item["assets"][0]["browser_download_url"] = url
             with self.assertRaisesRegex(ValueError, "unsafe download URL"):
                 build_catalog([item], 20)
 
     def test_sorts_newest_first_and_honors_limit(self):
         items = [
-            release("nightly-2026-11-08", "b" * 40, "2026-11-08T10:00:00Z"),
-            release("nightly", "a" * 40, "2026-11-13T10:00:00Z"),
+            release("elyby-nightly-2026-11-08", "b" * 40, "2026-11-08T10:00:00Z"),
+            release("elyby-nightly", "a" * 40, "2026-11-13T10:00:00Z"),
         ]
         result = build_catalog(items, 1)
         self.assertEqual(len(result["versions"]), 1)
-        self.assertEqual(result["versions"][0]["tag"], "nightly")
+        self.assertEqual(result["versions"][0]["tag"], "elyby-nightly")
 
     def test_refuses_unapproved_asset_url(self):
-        bad = release("nightly", "a" * 40)
-        bad["assets"][0]["browser_download_url"] = "https://evil.example/horizon-linux-x86_64.tar.gz"
+        bad = release("elyby-nightly", "a" * 40)
+        bad["assets"][0]["browser_download_url"] = "https://evil.example/horizon-windows-x64.zip"
         with self.assertRaisesRegex(ValueError, "unapproved asset download URL"):
             build_catalog([bad], 20)
 
     def test_refuses_unapproved_release_url(self):
-        bad = release("nightly", "a" * 40)
-        bad["html_url"] = "https://evil.example/nightly"
+        bad = release("elyby-nightly", "a" * 40)
+        bad["html_url"] = "https://evil.example/elyby-nightly"
         with self.assertRaisesRegex(ValueError, "unapproved release URL"):
             build_catalog([bad], 20)
 
     def test_catalog_output_refuses_links_and_directories(self):
-        releases = [release("nightly", "a" * 40)]
+        if os.name == "nt":
+            self.skipTest("symlinks require admin on Windows")
+        releases = [release("elyby-nightly", "a" * 40)]
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             victim = root / "victim"
@@ -103,6 +106,8 @@ class HorizonVersionCatalogTests(unittest.TestCase):
                     scan_horizon_versions.main()
 
     def test_catalog_publish_replaces_a_raced_symlink_without_touching_target(self):
+        if os.name == "nt":
+            self.skipTest("symlinks require admin on Windows")
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             output = root / "catalog.json"
@@ -139,6 +144,17 @@ class HorizonVersionCatalogTests(unittest.TestCase):
 
             self.assertEqual(output.read_text(encoding="utf-8"), "previous\n")
             self.assertEqual(list(root.glob(".catalog.json.*.tmp")), [])
+
+    def test_accepts_dated_elyby_nightly_tag_with_commit_suffix(self):
+        items = [release("elyby-nightly-2026-11-22-f1bb66f", "a" * 40, "2026-11-22T00:00:00Z")]
+        result = build_catalog(items, 20)
+        self.assertEqual(result["versions"][0]["tag"], "elyby-nightly-2026-11-22-f1bb66f")
+        self.assertEqual(result["versions"][0]["install_tag"], "nightly-2026-11-22-aaaaaaa")
+
+    def test_rejects_dated_tag_without_commit_suffix(self):
+        items = [release("elyby-nightly-2026-11-22", "a" * 40, "2026-11-22T00:00:00Z")]
+        with self.assertRaisesRegex(ValueError, "No installable"):
+            build_catalog(items, 20)
 
 
 if __name__ == "__main__":

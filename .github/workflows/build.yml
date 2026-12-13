@@ -15,14 +15,14 @@ on:
   workflow_dispatch:
     inputs:
       horizon_ref:
-        description: "Nightly tag in the selected Horizon repository (nightly selects the newest)"
+        description: "Nightly tag in the selected Horizon repository (elyby-nightly selects the newest Ely.by-enabled build)"
         required: true
-        default: "nightly"
+        default: "elyby-nightly"
         type: string
       horizon_source_repository:
-        description: "Repository to resolve the Nightly from; blank = upstream horizon-rust/horizon, otherwise OWNER/REPO"
+        description: "Repository to resolve the Nightly from; default GhastlyVN/horizon (the Ely.by-enabled fork), otherwise OWNER/REPO"
         required: false
-        default: ""
+        default: "GhastlyVN/horizon"
         type: string
       include_native_mods:
         description: "Build native mods from the registry's newest bundles for the selected game build"
@@ -135,7 +135,7 @@ jobs:
           HORIZON_SOURCE_REPOSITORY: ${{ inputs.horizon_source_repository }}
         shell: bash
         run: |
-          HORIZON_SOURCE_REPOSITORY="${HORIZON_SOURCE_REPOSITORY:-horizon-rust/horizon}"
+          HORIZON_SOURCE_REPOSITORY="${HORIZON_SOURCE_REPOSITORY:-GhastlyVN/horizon}"
           if [[ ! "$HORIZON_SOURCE_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
             echo "::error::horizon_source_repository must be OWNER/REPO or blank for upstream."
             exit 1
