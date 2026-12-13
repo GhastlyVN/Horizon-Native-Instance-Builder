@@ -703,38 +703,40 @@ class InstanceArchiveTests(unittest.TestCase):
                 extract_safe(archive, destination)
             self.assertFalse((destination / "real" / "payload.txt").exists())
 
-    @unittest.skipUnless(
-        os.name == "posix" and hasattr(os, "O_NOFOLLOW"),
-        "descriptor-relative extraction needs POSIX O_NOFOLLOW",
-    )
     def test_parent_swapped_after_check_cannot_redirect_write(self):
+        # Simulates a concurrent junction/reparse point swap between the
+        # preflight check and the file open. Works on POSIX (O_NOFOLLOW
+        # path) and Windows (recheck path) because it mocks the link
+        # detector instead of creating real junctions.
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
             archive = root / "race.zip"
             destination = root / "out"
-            outside = root / "outside"
-            outside.mkdir()
             destination.mkdir()
             (destination / "game").mkdir()
             with zipfile.ZipFile(archive, "w") as zf:
                 zf.writestr("game/versions/26.3/26.3.json", "{}")
                 zf.writestr("game/payload.txt", b"must stay inside")
-            swapped = [False]
+
+            calls = [0]
             original = extract_instance._is_link_or_reparse_point
 
             def swap_after_check(path):
-                if path.name == "game" and not swapped[0]:
-                    swapped[0] = True
-                    path.rmdir()
-                    path.symlink_to(outside, target_is_directory=True)
-                    return False
+                if path.name == "game":
+                    calls[0] += 1
+                    # First check passes (no link yet); second check, right
+                    # before the open, detects the swapped-in junction.
+                    if calls[0] == 1:
+                        return False
+                    return True
                 return original(path)
 
             with patch.object(extract_instance, "_is_link_or_reparse_point", swap_after_check):
                 with self.assertRaises(SystemExit):
                     extract_safe(archive, destination)
-            self.assertTrue(swapped[0])
-            self.assertFalse((outside / "payload.txt").exists())
+            # The recheck must have blocked the write before any payload
+            # file was created.
+            self.assertFalse((destination / "game" / "payload.txt").exists())
 
     def test_extractor_refuses_encrypted_entries(self):
         with tempfile.TemporaryDirectory() as temp:

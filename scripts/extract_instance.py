@@ -457,6 +457,17 @@ def extract_safe(archive: pathlib.Path, destination: pathlib.Path) -> pathlib.Pa
         def open_member(parts, target):
             if not use_directory_descriptors:
                 ensure_directory(target.parent, stop=root)
+                # Windows has no O_NOFOLLOW: recheck every parent component
+                # immediately before opening so a concurrent junction/reparse
+                # point swap between the ensure_directory check and the open
+                # cannot redirect the write outside the extraction root.
+                current = root
+                for part in parts[:-1]:
+                    current = current / part
+                    if _is_link_or_reparse_point(current):
+                        raise SystemExit(
+                            f"Existing symlink or reparse point in extraction path refused: {current}"
+                        )
                 with target.open("xb") as output:
                     created_files.append(target)
                     yield output
@@ -540,8 +551,18 @@ def extract_safe(archive: pathlib.Path, destination: pathlib.Path) -> pathlib.Pa
             # Extraction is exclusive: only remove files and directories created by this
             # invocation, never pre-existing destination content.
             for created in reversed(created_files):
+                try:
+                    if not created.is_relative_to(root):
+                        continue
+                except ValueError:
+                    continue
                 created.unlink(missing_ok=True)
             for created in reversed(created_directories):
+                try:
+                    if not created.is_relative_to(root):
+                        continue
+                except ValueError:
+                    continue
                 try:
                     created.rmdir()
                 except OSError:
