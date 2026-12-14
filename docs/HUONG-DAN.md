@@ -34,15 +34,15 @@ Registry hiện ghim tương thích theo bản game (`game: "26.3"`), không cò
 
 ## 3. Quét phiên bản Horizon và cập nhật mod
 
-Workflow **Refresh Horizon versions and native mods** tự chạy mỗi tuần (thứ Hai) và cũng có thể chạy thủ công trong Actions. Nó quét các bản Nightly trên GitHub `horizon-rust/horizon`, lưu danh sách vào `catalog/horizon-versions.json`, rồi đồng bộ các gói `.hmod` mới nhất từ registry chính thức cho đúng bản game. Mod cũ sẽ được thay bằng bản mới trong `registry/mods/`, kèm checksum và phiên bản trong `registry/mods-index.json`.
+Workflow **Refresh Horizon versions and native mods** tự chạy mỗi tuần (thứ Hai) và cũng có thể chạy thủ công trong Actions. Nó quét các bản Nightly trên GitHub `GhastlyVN/horizon` (fork có Ely.by), lưu danh sách vào `catalog/horizon-versions.json`, rồi đồng bộ các gói `.hmod` mới nhất từ registry chính thức cho đúng bản game. Mod cũ sẽ được thay bằng bản mới trong `registry/mods/`, kèm checksum và phiên bản trong `registry/mods-index.json`.
 
 Nếu registry thiếu gói hoặc checksum không khớp, workflow dừng và không đưa mod chưa xác minh vào repo.
 
 ## 4. Chọn phiên bản để build
 
 Trong **Actions → Build Horizon Native Instance → Run workflow**:
-- `horizon_ref`: nhập `nightly` để chọn bản mới nhất, hoặc chọn tag như `nightly-2026-11-20` từ `catalog/horizon-versions.json`.
-- `horizon_source_repository`: để trống dùng upstream GitHub `horizon-rust/horizon`; muốn dùng fork thì ghi `OWNER/REPO` (ví dụ `GhastlyVN/horizon`).
+- `horizon_ref`: nhập `elyby-nightly` (mặc định) để chọn bản Ely.by mới nhất, hoặc chọn tag như `elyby-nightly-2026-11-22-f1bb66f` từ `catalog/horizon-versions.json`. Fork chỉ phát hành bản Windows: muốn build cho Linux thì dùng `horizon_ref=nightly` và để trống `horizon_source_repository` (upstream), hoặc dùng bản Linux do fork phát hành.
+- `horizon_source_repository`: để trống dùng `GhastlyVN/horizon` (fork có Ely.by); muốn dùng repo khác thì ghi `OWNER/REPO`.
 - `include_native_mods`: bật khi muốn build mod từ registry cho bản game của Nightly đã chọn. Tắt nếu muốn build core-only.
 - `mods_release_tag`: (tuỳ chọn) tag Release trong repo này chứa các gói `.hmod` của riêng bạn. Khi đặt, bộ mod này thay thế registry — dùng khi muốn chơi mod tự viết trên máy yếu mà không cần Rust cục bộ. `.hnmod` cũ không build được: hãy đóng gói lại thành `.hmod` (gốc `horizon-mod.toml` có bảng `[native]`, kèm `src/`), tải lên Release rồi dispatch lại.
 - `mods_asset_pattern`: mẫu tên asset cho `mods_release_tag`, mặc định `*.hmod`.

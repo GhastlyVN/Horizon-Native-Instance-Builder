@@ -12,7 +12,7 @@ from scripts.scan_horizon_versions import build_catalog
 def release(tag, commit, date="2026-11-13T07:47:16Z", assets=True):
     return {
         "tag_name": tag,
-        "name": f"Nightly {tag}",
+        "name": f"Nightly {date[:10]} · {commit[:7]}",
         "prerelease": True,
         "published_at": date,
         "target_commitish": commit,
@@ -37,6 +37,25 @@ class HorizonVersionCatalogTests(unittest.TestCase):
         result = build_catalog(items, 20)
         self.assertEqual([x["tag"] for x in result["versions"]], ["elyby-nightly"])
         self.assertEqual(result["versions"][0]["install_tag"], "nightly-2026-11-13-aaaaaaa")
+
+    def test_install_tag_comes_from_the_title_not_the_commitish(self):
+        # Real GhastlyVN/horizon `elyby-nightly` payload: the tag is the mutable
+        # channel, the title names the installed version, and the publication
+        # date is two days after the source commit.
+        item = release(
+            "elyby-nightly",
+            "8e35d50af4aec70c7f2614cada9d73b764add0f5",
+            "2026-11-24T11:30:55Z",
+        )
+        item["name"] = "Nightly 2026-11-22 · f1bb66f"
+        result = build_catalog([item], 20)
+        self.assertEqual(result["versions"][0]["install_tag"], "nightly-2026-11-22-f1bb66f")
+
+    def test_install_tag_falls_back_to_the_publication_date(self):
+        item = release("elyby-nightly", "a" * 40)
+        item["name"] = "Ely.by Nightly"
+        result = build_catalog([item], 20)
+        self.assertEqual(result["versions"][0]["install_tag"], "nightly-2026-11-13")
 
     def test_skips_releases_with_non_string_tag(self):
         malformed = release("elyby-nightly", "b" * 40)

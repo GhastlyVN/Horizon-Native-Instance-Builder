@@ -13,8 +13,10 @@ from pathlib import Path
 
 try:
     from scripts.github_api import open_url, read_json_limited
+    from scripts.scan_horizon_versions import install_tag
 except ModuleNotFoundError:  # direct execution: python scripts/resolve_horizon_revision.py
     from github_api import open_url, read_json_limited
+    from scan_horizon_versions import install_tag
 
 UPSTREAM_REPOSITORY = "GhastlyVN/horizon"
 REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -28,11 +30,11 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 
 def release_api(repository: str) -> str:
     if not REPOSITORY.fullmatch(repository):
-        raise ValueError("Horizon repository must be OWNER/REPO (for example horizon-rust/horizon).")
+        raise ValueError("Horizon repository must be OWNER/REPO (for example GhastlyVN/horizon).")
     return f"https://api.github.com/repos/{repository}/releases/tags/"
 
 
-def fetch_release(ref: str = "nightly", repository: str = UPSTREAM_REPOSITORY) -> dict:
+def fetch_release(ref: str = "elyby-nightly", repository: str = UPSTREAM_REPOSITORY) -> dict:
     if not REF.fullmatch(ref):
         raise ValueError("Horizon ref must be 'nightly'/'elyby-nightly' or a dated -YYYY-MM-DD tag.")
     value = read_json_limited(
@@ -53,7 +55,7 @@ def fetch_release(ref: str = "nightly", repository: str = UPSTREAM_REPOSITORY) -
         "name": value.get("name", ""),
         "published_at": value.get("published_at", ""),
         "commit": commit,
-        "install_tag": f"nightly-{value.get('published_at', '')[:10]}-{commit[:7]}",
+        "install_tag": install_tag(value.get("name") or "", value.get("published_at", "")),
         "url": value.get("html_url", ""),
     }
 
@@ -128,8 +130,8 @@ def _same_output_target(left: Path, right: Path) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ref", default="nightly", help="Nightly release tag in the selected Horizon repository.")
-    parser.add_argument("--repository", default=UPSTREAM_REPOSITORY, help="Horizon Nightly repository as OWNER/REPO; defaults to upstream.")
+    parser.add_argument("--ref", default="elyby-nightly", help="Nightly release tag in the selected Horizon repository.")
+    parser.add_argument("--repository", default=UPSTREAM_REPOSITORY, help="Horizon Nightly repository as OWNER/REPO; defaults to GhastlyVN/horizon (Ely.by fork).")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()

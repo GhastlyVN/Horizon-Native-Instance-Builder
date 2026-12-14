@@ -66,6 +66,15 @@ class CoreBuildWorkflowTests(unittest.TestCase):
         self.assertIn("LD_LIBRARY_PATH=/runtime", workflow)
 
 
+    def test_validate_job_is_opt_in_on_push(self):
+        workflow = (
+            pathlib.Path(__file__).resolve().parents[1]
+            / ".github/workflows/build.yml"
+        ).read_text(encoding="utf-8")
+        validate = workflow.split("\n  validate:\n", 1)[1].split("\n  native-build:\n", 1)[0]
+        self.assertIn("github.event_name == 'workflow_dispatch' ||", validate)
+        self.assertIn("contains(github.event.head_commit.message, '[build-native]')", validate)
+
     def test_core_only_registry_report_is_valid_json(self):
         workflow = (
             pathlib.Path(__file__).resolve().parents[1]

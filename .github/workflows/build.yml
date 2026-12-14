@@ -85,6 +85,9 @@ concurrency:
 
 jobs:
   validate:
+    # Push builds are opt-in ([build-native]); without this gate every ordinary
+    # push fails at "no instance ZIP" and the workflow can never be green.
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-native]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -131,7 +134,7 @@ jobs:
           retention-days: 14
       - name: Resolve the selected Horizon Nightly
         env:
-          HORIZON_REF: ${{ inputs.horizon_ref || 'nightly' }}
+          HORIZON_REF: ${{ inputs.horizon_ref || 'elyby-nightly' }}
           HORIZON_SOURCE_REPOSITORY: ${{ inputs.horizon_source_repository }}
         shell: bash
         run: |

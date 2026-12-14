@@ -549,20 +549,21 @@ def extract_safe(archive: pathlib.Path, destination: pathlib.Path) -> pathlib.Pa
             return game_root
         except BaseException:
             # Extraction is exclusive: only remove files and directories created by this
-            # invocation, never pre-existing destination content.
+            # invocation, never pre-existing destination content. Directories above the
+            # destination are included because ensure_directory() may have created them.
             for created in reversed(created_files):
+                # A concurrent junction swap can make a lexically-inside path resolve
+                # outside the destination; unlinking then would destroy foreign data.
                 try:
-                    if not created.is_relative_to(root):
-                        continue
-                except ValueError:
+                    resolved = created.resolve()
+                except OSError:
+                    continue
+                if not resolved.is_relative_to(root):
                     continue
                 created.unlink(missing_ok=True)
             for created in reversed(created_directories):
-                try:
-                    if not created.is_relative_to(root):
-                        continue
-                except ValueError:
-                    continue
+                # rmdir only succeeds on an empty directory, so a swap cannot delete
+                # foreign content; undo the ancestors this invocation created.
                 try:
                     created.rmdir()
                 except OSError:

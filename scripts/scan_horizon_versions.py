@@ -23,6 +23,19 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 # tags whose suffix is the upstream Horizon source commit.
 NIGHTLY_TAG = re.compile(r"^elyby-nightly(?:-\d{4}-\d{2}-\d{2}-[0-9a-f]{7})?$")
 ASSET = re.compile(r"^horizon-(?:linux-x86_64|windows-x64|macos-(?:arm64|x64)|windows-x64)\.(?:tar\.gz|zip)$")
+# The launcher installs a Nightly under its title's version, not the repository
+# tag: "Nightly 2026-11-22 · f1bb66f" -> "nightly-2026-11-22-f1bb66f"
+# (launcher/src/nightly.rs version_of). `elyby-nightly` tags date after the
+# upstream commit, so deriving the version from published_at + target_commitish
+# yields a tag the launcher cannot install.
+TITLE = re.compile(r"^Nightly (\d{4}-\d{2}-\d{2}) · ([0-9a-fA-F]+)$")
+
+
+def install_tag(name: str, published_at: str) -> str:
+    match = TITLE.fullmatch(name) if isinstance(name, str) else None
+    if match:
+        return f"nightly-{match.group(1)}-{match.group(2)}"
+    return f"nightly-{published_at[:10]}"
 
 
 def _github_https_url(value: str) -> bool:
@@ -99,7 +112,7 @@ def build_catalog(releases: list[dict], limit: int) -> dict:
             "name": release.get("name") or tag,
             "published_at": published,
             "commit": commit,
-            "install_tag": f"nightly-{published[:10]}-{commit[:7]}",
+            "install_tag": install_tag(release.get("name") or "", published),
             "url": release.get("html_url", ""),
             "assets": assets,
         })
@@ -109,7 +122,7 @@ def build_catalog(releases: list[dict], limit: int) -> dict:
         raise ValueError("No installable Horizon Nightly releases with immutable commits were found.")
     return {
         "schema": 1,
-        "source": "https://github.com/horizon-rust/horizon/releases",
+        "source": "https://github.com/GhastlyVN/horizon/releases",
         "versions": versions[:limit],
     }
 

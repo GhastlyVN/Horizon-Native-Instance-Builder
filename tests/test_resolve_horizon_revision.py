@@ -31,6 +31,14 @@ class ResolveHorizonRevisionTests(unittest.TestCase):
             "https://api.github.com/repos/GhastlyVN/horizon/releases/tags/",
         )
 
+    def test_default_ref_is_the_elyby_nightly_channel(self):
+        response = io.BytesIO(json.dumps(github_release("elyby-nightly")).encode())
+        with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response) as opened:
+            fetch_release()
+        opened.assert_called_once_with(
+            "https://api.github.com/repos/GhastlyVN/horizon/releases/tags/elyby-nightly"
+        )
+
     def test_custom_repository_is_used_and_recorded(self):
         response = io.BytesIO(json.dumps(github_release()).encode())
         with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response) as opened:
@@ -53,6 +61,23 @@ class ResolveHorizonRevisionTests(unittest.TestCase):
         with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response):
             release = fetch_release("elyby-nightly-2026-11-22-f1bb66f", "GhastlyVN/horizon")
         self.assertEqual(release["tag"], "elyby-nightly-2026-11-22-f1bb66f")
+
+    def test_install_tag_matches_the_launcher_dated_version(self):
+        # Real GhastlyVN/horizon `elyby-nightly` payload: the tag dates after
+        # the source commit, so the installed version comes from the title
+        # ("Nightly 2026-11-22 · f1bb66f"), as launcher/src/nightly.rs does.
+        payload = {
+            "tag_name": "elyby-nightly",
+            "name": "Nightly 2026-11-22 · f1bb66f",
+            "prerelease": True,
+            "published_at": "2026-11-24T11:30:55Z",
+            "target_commitish": "8e35d50af4aec70c7f2614cada9d73b764add0f5",
+            "html_url": "https://github.com/GhastlyVN/horizon/releases/tag/elyby-nightly",
+        }
+        response = io.BytesIO(json.dumps(payload).encode())
+        with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response):
+            release = fetch_release("elyby-nightly", "GhastlyVN/horizon")
+        self.assertEqual(release["install_tag"], "nightly-2026-11-22-f1bb66f")
 
     def test_invalid_repository_is_rejected_before_network(self):
         with mock.patch("scripts.resolve_horizon_revision.open_url") as opened:
