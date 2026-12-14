@@ -1,6 +1,6 @@
 name: Build Horizon Native Instance
 # [build-native] Rebuild both native targets after CI dependency, report-format, and optional-mod fallback fixes.
-# Push builds are opt-in: use [build-native] in a main-branch commit message.
+# Push builds are opt-in: use [build-native] at the start of a main-branch commit message.
 # [build-native] Verify the direct instances/<id> drop-in package layout.
 # Reuse Cargo registry, Git dependencies, and release artifacts across matching Horizon revisions.
 
@@ -87,7 +87,7 @@ jobs:
   validate:
     # Push builds are opt-in ([build-native]); without this gate every ordinary
     # push fails at "no instance ZIP" and the workflow can never be green.
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-native]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[build-native]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -196,7 +196,7 @@ jobs:
           retention-days: 7
 
   native-build:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-native]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[build-native]') }}
     needs: validate
     strategy:
       fail-fast: false
@@ -450,7 +450,7 @@ jobs:
           retention-days: 14
 
   verify-native-artifacts:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-native]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[build-native]') }}
     needs: [validate, native-build]
     runs-on: ubuntu-latest
     steps:
@@ -540,7 +540,7 @@ jobs:
           retention-days: 30
 
   preserve-instance:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-native]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[build-native]') }}
     needs: validate
     runs-on: ubuntu-latest
     steps:
