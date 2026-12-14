@@ -66,27 +66,25 @@ class CoreBuildWorkflowTests(unittest.TestCase):
         self.assertIn("LD_LIBRARY_PATH=/runtime", workflow)
 
 
-    def test_validate_job_is_opt_in_on_push(self):
+    def test_native_build_matrix_is_driven_by_the_resolved_release(self):
         workflow = (
             pathlib.Path(__file__).resolve().parents[1]
             / ".github/workflows/build.yml"
         ).read_text(encoding="utf-8")
-        validate = workflow.split("\n  validate:\n", 1)[1].split("\n  native-build:\n", 1)[0]
-        self.assertIn("github.event_name == 'workflow_dispatch' ||", validate)
-        self.assertIn("startsWith(github.event.head_commit.message, '[build-native]')", validate)
+        self.assertIn("outputs:\n      matrix: ${{ steps.targets.outputs.matrix }}", workflow)
+        self.assertIn("matrix: ${{ fromJSON(needs.validate.outputs.matrix) }}", workflow)
+        self.assertIn("build_targets:", workflow)
 
-    def test_every_gate_requires_the_marker_at_the_start_of_the_message(self):
-        # A message that merely mentions [build-native] (docs, a fix note) must
-        # not start a 30-minute two-target build.
+    def test_build_is_manual_only(self):
+        # A push cannot supply the instance ZIP every build needs, so a push
+        # trigger can only produce red runs; tests run in validate.yml instead.
         workflow = (
             pathlib.Path(__file__).resolve().parents[1]
             / ".github/workflows/build.yml"
         ).read_text(encoding="utf-8")
-        self.assertNotIn("contains(github.event.head_commit.message", workflow)
-        self.assertEqual(
-            workflow.count("startsWith(github.event.head_commit.message, '[build-native]')"),
-            4,
-        )
+        triggers = workflow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertIn("workflow_dispatch:", triggers)
+        self.assertNotIn("push:", triggers)
 
     def test_core_only_registry_report_is_valid_json(self):
         workflow = (

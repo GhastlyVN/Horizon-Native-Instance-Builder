@@ -229,7 +229,7 @@ def _load_registry_selection(inputs: Path, pinned_commit: str) -> list[dict]:
     return selected
 
 
-def verify_artifacts(inputs: Path, linux: Path, windows: Path) -> dict:
+def verify_artifacts(inputs: Path, linux: Path | None, windows: Path | None) -> dict:
     pinned_path = inputs / "build-report" / "horizon-commit.txt"
     try:
         pinned_commit = _read_regular_text(
@@ -267,7 +267,10 @@ def verify_artifacts(inputs: Path, linux: Path, windows: Path) -> dict:
         ("windows-x86_64", windows, "horizon-client.exe"),
     )
     verified = {}
-    for target, root, client_name in targets:
+    selected_targets = [(t, r, c) for t, r, c in targets if r is not None]
+    if not selected_targets:
+        raise ValueError("no native artifact targets were provided for verification")
+    for target, root, client_name in selected_targets:
         report_path = root / "build-report" / target / "build.txt"
         fields = _report(report_path)
         if fields.get("Target") != target:
@@ -368,8 +371,8 @@ def write_report_atomically(path: Path, text: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inputs", type=Path, required=True)
-    parser.add_argument("--linux", type=Path, required=True)
-    parser.add_argument("--windows", type=Path, required=True)
+    parser.add_argument("--linux", type=Path)
+    parser.add_argument("--windows", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     result = verify_artifacts(args.inputs, args.linux, args.windows)
@@ -377,10 +380,8 @@ def main() -> None:
         args.output,
         json.dumps(result, indent=2, sort_keys=True) + "\n",
     )
-    print(
-        f"Verified Linux and Windows native artifacts from Horizon "
-        f"{result['horizon_commit']}."
-    )
+    names = " and ".join(result["targets"].keys())
+    print(f"Verified {names} native artifacts from Horizon {result['horizon_commit']}.")
 
 
 if __name__ == "__main__":

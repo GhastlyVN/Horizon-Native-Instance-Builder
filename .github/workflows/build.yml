@@ -1,17 +1,9 @@
 name: Build Horizon Native Instance
-# [build-native] Rebuild both native targets after CI dependency, report-format, and optional-mod fallback fixes.
-# Push builds are opt-in: use [build-native] at the start of a main-branch commit message.
-# [build-native] Verify the direct instances/<id> drop-in package layout.
+# Builds are manual: every build needs an instance ZIP (uploaded or from a Release
+# asset), which a push event cannot supply. validate.yml runs the tests on push.
 # Reuse Cargo registry, Git dependencies, and release artifacts across matching Horizon revisions.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/build.yml"
-      - "scripts/**"
-      - "input/mods/**"
   workflow_dispatch:
     inputs:
       horizon_ref:
@@ -24,6 +16,16 @@ on:
         required: false
         default: "GhastlyVN/horizon"
         type: string
+      build_targets:
+        description: "Targets to build: auto picks targets the Nightly actually ships (fork Windows-only => Windows)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - both
+          - windows-x86_64
+          - linux-x86_64
       include_native_mods:
         description: "Build native mods from the registry's newest bundles for the selected game build"
         required: true
@@ -85,10 +87,9 @@ concurrency:
 
 jobs:
   validate:
-    # Push builds are opt-in ([build-native]); without this gate every ordinary
-    # push fails at "no instance ZIP" and the workflow can never be green.
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[build-native]') }}
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -144,6 +145,38 @@ jobs:
             exit 1
           fi
           python scripts/resolve_horizon_revision.py --repository "$HORIZON_SOURCE_REPOSITORY" --ref "$HORIZON_REF" --output build-report/horizon-commit.txt --report build-report/horizon-nightly.json
+      - name: Decide native build targets
+        id: targets
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.build_targets || 'auto' }}
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          report = json.load(open('build-report/horizon-nightly.json', encoding='utf-8'))
+          names = {a.get('name', '') for a in report.get('assets', []) if isinstance(a, dict)}
+          requested = os.environ.get('REQUESTED', 'auto')
+          targets = []
+          def add_linux():
+              targets.append({'runner': 'ubuntu-22.04', 'target': 'linux-x86_64', 'client': 'horizon-client'})
+          def add_windows():
+              targets.append({'runner': 'windows-latest', 'target': 'windows-x86_64', 'client': 'horizon-client.exe'})
+          if requested == 'both':
+              add_linux(); add_windows()
+          elif requested == 'linux-x86_64':
+              add_linux()
+          elif requested == 'windows-x86_64':
+              add_windows()
+          else:
+              if 'horizon-linux-x86_64.tar.gz' in names:
+                  add_linux()
+              if 'horizon-windows-x64.zip' in names:
+                  add_windows()
+              if not targets:
+                  # Legacy/manual releases: keep the historical two-target build.
+                  add_linux(); add_windows()
+          print('matrix=' + json.dumps({'include': targets}))
+          PY
       - name: Download supplied native mods from this repository's Release (optional)
         if: ${{ inputs.mods_release_tag != '' }}
         shell: bash
@@ -196,20 +229,10 @@ jobs:
           retention-days: 7
 
   native-build:
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[build-native]') }}
     needs: validate
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # Pinned to Ubuntu 22.04 (GLIBC 2.35) instead of ubuntu-latest so the
-          # Linux artifact does not inherit the newest hosted-runner GLIBC.
-          - runner: ubuntu-22.04
-            target: linux-x86_64
-            client: horizon-client
-          - runner: windows-latest
-            target: windows-x86_64
-            client: horizon-client.exe
+      matrix: ${{ fromJSON(needs.validate.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     env:
       HORIZON_LAUNCHER_HOME: ${{ github.workspace }}/.horizon-launcher
@@ -450,7 +473,6 @@ jobs:
           retention-days: 14
 
   verify-native-artifacts:
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[build-native]') }}
     needs: [validate, native-build]
     runs-on: ubuntu-latest
     steps:
@@ -471,22 +493,35 @@ jobs:
         with:
           name: validated-inputs
           path: verified/inputs
-      - name: Verify both native artifacts use the same Horizon revision
+      - name: Verify native artifacts use the same Horizon revision
         run: |
-          python scripts/verify_native_artifacts.py \
-            --inputs verified/inputs \
-            --linux verified/native-build-linux-x86_64 \
-            --windows verified/native-build-windows-x86_64 \
-            --output build-report/native-build-verification.json
+          ARGS=(--inputs verified/inputs --output build-report/native-build-verification.json)
+          if [ -d verified/native-build-linux-x86_64 ]; then
+            ARGS+=(--linux verified/native-build-linux-x86_64)
+          fi
+          if [ -d verified/native-build-windows-x86_64 ]; then
+            ARGS+=(--windows verified/native-build-windows-x86_64)
+          fi
+          python scripts/verify_native_artifacts.py "${ARGS[@]}"
       - name: Export verified native client digests
         run: |
           python - <<'PY' >> "$GITHUB_ENV"
           import json
           report = json.load(open('build-report/native-build-verification.json', encoding='utf-8'))
-          print('WINDOWS_NATIVE_SHA256=' + report['targets']['windows-x86_64']['sha256'])
-          print('LINUX_NATIVE_SHA256=' + report['targets']['linux-x86_64']['sha256'])
+          targets = report['targets']
+          if 'windows-x86_64' in targets:
+              print('WINDOWS_NATIVE_SHA256=' + targets['windows-x86_64']['sha256'])
+              print('HAS_WINDOWS=1')
+          else:
+              print('HAS_WINDOWS=0')
+          if 'linux-x86_64' in targets:
+              print('LINUX_NATIVE_SHA256=' + targets['linux-x86_64']['sha256'])
+              print('HAS_LINUX=1')
+          else:
+              print('HAS_LINUX=0')
           PY
       - name: Enforce the documented GLIBC baseline on the Linux artifact
+        if: env.HAS_LINUX == '1'
         run: |
           python scripts/verify_glibc_baseline.py \
             --binary verified/native-build-linux-x86_64/native-runtime/horizon-client \
@@ -494,6 +529,7 @@ jobs:
             --expected-sha256 "$LINUX_NATIVE_SHA256" \
             --output build-report/linux-glibc-baseline.json
       - name: Smoke-test the Linux artifact on the oldest supported image
+        if: env.HAS_LINUX == '1'
         run: |
           docker run --rm \
             -e LD_LIBRARY_PATH=/runtime \
@@ -511,20 +547,27 @@ jobs:
                 exit 1
               fi
             '
-      - name: Package Windows and Linux instance bundles
+      - name: Package Windows instance bundle
+        if: env.HAS_WINDOWS == '1'
         run: |
           python scripts/package_instance.py --instance verified/inputs/input/instance/instance.zip --binary verified/native-build-windows-x86_64/native-runtime/horizon-client.exe --mods verified/inputs/input/mods-latest --target windows-x86_64 --horizon-commit "$(cat verified/inputs/build-report/horizon-commit.txt)" --binary-sha256 "$WINDOWS_NATIVE_SHA256" --output dist/horizon-instance-windows-x86_64.zip
-          python scripts/package_instance.py --instance verified/inputs/input/instance/instance.zip --binary verified/native-build-linux-x86_64/native-runtime/horizon-client --mods verified/inputs/input/mods-latest --target linux-x86_64 --horizon-commit "$(cat verified/inputs/build-report/horizon-commit.txt)" --binary-sha256 "$LINUX_NATIVE_SHA256" --output dist/horizon-instance-linux-x86_64.zip
-          mkdir -p dist/drop-in-windows dist/drop-in-linux
+          mkdir -p dist/drop-in-windows
           python -c "import zipfile; zipfile.ZipFile('dist/horizon-instance-windows-x86_64.zip').extractall('dist/drop-in-windows')"
+      - name: Package Linux instance bundle
+        if: env.HAS_LINUX == '1'
+        run: |
+          python scripts/package_instance.py --instance verified/inputs/input/instance/instance.zip --binary verified/native-build-linux-x86_64/native-runtime/horizon-client --mods verified/inputs/input/mods-latest --target linux-x86_64 --horizon-commit "$(cat verified/inputs/build-report/horizon-commit.txt)" --binary-sha256 "$LINUX_NATIVE_SHA256" --output dist/horizon-instance-linux-x86_64.zip
+          mkdir -p dist/drop-in-linux
           python -c "import zipfile; zipfile.ZipFile('dist/horizon-instance-linux-x86_64.zip').extractall('dist/drop-in-linux')"
       - uses: actions/upload-artifact@v4
+        if: env.HAS_WINDOWS == '1'
         with:
           name: horizon-instance-windows-x86_64
           path: dist/horizon-instance-windows-x86_64.zip
           if-no-files-found: error
           retention-days: 30
       - uses: actions/upload-artifact@v4
+        if: env.HAS_LINUX == '1'
         with:
           name: horizon-instance-linux-x86_64
           path: dist/horizon-instance-linux-x86_64.zip
@@ -540,7 +583,6 @@ jobs:
           retention-days: 30
 
   preserve-instance:
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[build-native]') }}
     needs: validate
     runs-on: ubuntu-latest
     steps:

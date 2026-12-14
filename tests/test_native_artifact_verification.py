@@ -75,6 +75,14 @@ class NativeArtifactVerificationTests(unittest.TestCase):
                 self.assertGreater(target["bytes"], 0)
                 self.assertEqual(len(target["sha256"]), 64)
 
+    def test_verifies_a_single_published_target(self):
+        # The Ely.by fork ships Windows only, so the matrix may build one target.
+        with tempfile.TemporaryDirectory() as temp:
+            inputs, _, windows = self._fixture(Path(temp))
+            result = verify_artifacts(inputs, None, windows)
+            self.assertEqual(result["status"], "VERIFIED")
+            self.assertEqual(set(result["targets"]), {"windows-x86_64"})
+
     def test_verifies_separately_published_core_client(self):
         with tempfile.TemporaryDirectory() as temp:
             inputs, linux, windows = self._fixture(Path(temp))

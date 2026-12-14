@@ -49,6 +49,14 @@ def fetch_release(ref: str = "elyby-nightly", repository: str = UPSTREAM_REPOSIT
         commit = match.group(1) if match else ""
     if not SHA.fullmatch(commit):
         raise ValueError("The Nightly release does not identify an immutable 40-character commit.")
+    assets = []
+    for item in value.get("assets", []) if isinstance(value.get("assets"), list) else []:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name", "")
+        url = item.get("browser_download_url", "")
+        if isinstance(name, str) and isinstance(url, str):
+            assets.append({"name": name, "url": url})
     return {
         "repository": repository,
         "tag": value["tag_name"],
@@ -57,6 +65,7 @@ def fetch_release(ref: str = "elyby-nightly", repository: str = UPSTREAM_REPOSIT
         "commit": commit,
         "install_tag": install_tag(value.get("name") or "", value.get("published_at", "")),
         "url": value.get("html_url", ""),
+        "assets": assets,
     }
 
 
