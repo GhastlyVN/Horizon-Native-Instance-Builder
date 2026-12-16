@@ -57,6 +57,10 @@ def fetch_release(ref: str = "elyby-nightly", repository: str = UPSTREAM_REPOSIT
         url = item.get("browser_download_url", "")
         if isinstance(name, str) and isinstance(url, str):
             assets.append({"name": name, "url": url})
+    windows_asset = next(
+        (a for a in assets if "windows" in a["name"].lower() and a["name"].lower().endswith(".zip")),
+        next((a for a in assets if a["name"].lower().endswith(".zip")), None),
+    )
     return {
         "repository": repository,
         "tag": value["tag_name"],
@@ -65,6 +69,7 @@ def fetch_release(ref: str = "elyby-nightly", repository: str = UPSTREAM_REPOSIT
         "commit": commit,
         "install_tag": install_tag(value.get("name") or "", value.get("published_at", "")),
         "url": value.get("html_url", ""),
+        "windows_asset": windows_asset,
         "assets": assets,
     }
 

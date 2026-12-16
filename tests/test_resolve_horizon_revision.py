@@ -99,7 +99,19 @@ class ResolveHorizonRevisionTests(unittest.TestCase):
                     main()
             payload = json.loads(report.read_text(encoding="utf-8"))
             self.assertEqual(payload["repository"], "GhastlyVN/horizon")
+            self.assertEqual(payload["windows_asset"], None)
             self.assertEqual(output.read_text(encoding="ascii"), "a" * 40 + "\n")
+
+    def test_windows_asset_selected_when_present(self):
+        payload = github_release("elyby-nightly")
+        payload["assets"] = [
+            {"name": "SHA256SUMS", "browser_download_url": "https://example/sums"},
+            {"name": "horizon-windows-x64.zip", "browser_download_url": "https://example/win.zip"},
+        ]
+        response = io.BytesIO(json.dumps(payload).encode())
+        with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response):
+            release = fetch_release("elyby-nightly", "GhastlyVN/horizon")
+        self.assertEqual(release["windows_asset"]["name"], "horizon-windows-x64.zip")
 
     def test_workflow_exposes_the_optional_source_repository_input(self):
         workflow = (
