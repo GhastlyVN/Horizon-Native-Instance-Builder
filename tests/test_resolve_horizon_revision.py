@@ -113,6 +113,19 @@ class ResolveHorizonRevisionTests(unittest.TestCase):
             release = fetch_release("elyby-nightly", "GhastlyVN/horizon")
         self.assertEqual(release["windows_asset"]["name"], "horizon-windows-x64.zip")
 
+    def test_windows_asset_prefers_canonical_name_over_other_windows_zips(self):
+        payload = github_release("elyby-nightly")
+        payload["assets"] = [
+            {"name": "horizon-windows-arm64.zip", "browser_download_url": "https://example/arm.zip"},
+            {"name": "horizon-windows-x64.zip", "browser_download_url": "https://example/win.zip"},
+            {"name": "horizon-linux-x64.zip", "browser_download_url": "https://example/linux.zip"},
+        ]
+        response = io.BytesIO(json.dumps(payload).encode())
+        with mock.patch("scripts.resolve_horizon_revision.open_url", return_value=response):
+            release = fetch_release("elyby-nightly", "GhastlyVN/horizon")
+        self.assertEqual(release["windows_asset"]["name"], "horizon-windows-x64.zip")
+        self.assertEqual(release["windows_asset"]["url"], "https://example/win.zip")
+
     def test_workflow_exposes_the_optional_source_repository_input(self):
         workflow = (
             Path(__file__).resolve().parents[1] / ".github/workflows/build.yml"

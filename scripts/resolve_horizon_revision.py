@@ -57,10 +57,12 @@ def fetch_release(ref: str = "elyby-nightly", repository: str = UPSTREAM_REPOSIT
         url = item.get("browser_download_url", "")
         if isinstance(name, str) and isinstance(url, str):
             assets.append({"name": name, "url": url})
-    windows_asset = next(
-        (a for a in assets if "windows" in a["name"].lower() and a["name"].lower().endswith(".zip")),
-        next((a for a in assets if a["name"].lower().endswith(".zip")), None),
-    )
+    zips = [a for a in assets if a["name"].lower().endswith(".zip")]
+    windows = [a for a in zips if "windows" in a["name"].lower()]
+    # Prefer the fork's canonical asset when a release carries several Windows zips.
+    preferred = "horizon-windows-x64.zip"
+    windows_asset = (next((a for a in windows if a["name"].lower() == preferred), None)
+                     or next(iter(windows), None) or next(iter(zips), None))
     return {
         "repository": repository,
         "tag": value["tag_name"],
