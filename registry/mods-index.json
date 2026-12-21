@@ -1,7 +1,7 @@
 {
   "game": "26.3",
   "horizon_commit": "d2cbe113464f83fe72485278e31f268ee98f92a0",
-  "registry_generated_at": "2026-12-16T05:30:42Z",
+  "registry_generated_at": "2026-12-21T09:20:13Z",
   "schema": 1,
   "selected": [
     {
@@ -89,10 +89,10 @@
       "file": "imfast.hmod",
       "game": "26.3",
       "id": "imfast",
-      "sha256": "3132ed18ca60e573bbb0d8702c17c78042fcc6287ffca5935e23d5da4c10e732",
-      "size": 8129,
-      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/imfast-0.2.1/imfast.hmod",
-      "version": "0.2.1"
+      "sha256": "dea58d1f648c986c300e3f24ecb4c2803428262269a09af96156f9b22cd91605",
+      "size": 10890,
+      "url": "https://github.com/horizon-rust/horizon-mods/releases/download/imfast-0.2.3/imfast.hmod",
+      "version": "0.2.3"
     }
   ],
   "skipped": [],
