@@ -1,2 +1,7 @@
 __pycache__/
 *.pyc
+build-report/
+input/mods-latest/
+input/mods-latest-unpacked/
+input/extracted/
+dist/

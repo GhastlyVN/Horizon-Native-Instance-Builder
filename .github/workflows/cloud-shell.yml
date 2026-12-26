@@ -1,4 +1,4 @@
-﻿# Cloud Shell â€” run arbitrary commands on a GitHub-hosted runner.
+# Cloud Shell - run arbitrary commands on a GitHub-hosted runner.
 #
 # Why this exists: this repository is public, so GitHub Actions standard
 # runners are free and unmetered here. That makes Actions a usable stand-in
