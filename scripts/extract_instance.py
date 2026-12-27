@@ -68,6 +68,35 @@ def _metadata_is_link_or_reparse_point(metadata):
     )
 
 
+def _final_path(descriptor):
+    """Return where an open Windows file really lives, following any junction used to reach it."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    query = ctypes.WinDLL("kernel32", use_last_error=True).GetFinalPathNameByHandleW
+    query.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
+    query.restype = wintypes.DWORD
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = query(msvcrt.get_osfhandle(descriptor), buffer, len(buffer), 0)
+    if not 0 < length < len(buffer):
+        raise ctypes.WinError(ctypes.get_last_error())
+    path = buffer.value
+    if path.startswith("\\\\?\\UNC\\"):
+        return pathlib.Path("\\\\" + path[8:])
+    return pathlib.Path(path.removeprefix("\\\\?\\"))
+
+
+def _refuse_redirected_file(output, root):
+    """Delete and reject a just-created, still empty file that landed outside ``root``."""
+    actual = _final_path(output.fileno())
+    if actual.is_relative_to(root):
+        return
+    output.close()
+    actual.unlink(missing_ok=True)
+    raise SystemExit(f"Extraction path was redirected outside the destination: {actual}")
+
+
 def _is_link_or_reparse_point(path):
     try:
         metadata = path.lstat()
@@ -469,6 +498,9 @@ def extract_safe(archive: pathlib.Path, destination: pathlib.Path) -> pathlib.Pa
                             f"Existing symlink or reparse point in extraction path refused: {current}"
                         )
                 with target.open("xb") as output:
+                    # The parents can still be swapped between the check above and this open.
+                    if os.name == "nt":
+                        _refuse_redirected_file(output, root)
                     created_files.append(target)
                     yield output
                 return
