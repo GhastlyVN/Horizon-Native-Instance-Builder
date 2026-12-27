@@ -8,11 +8,15 @@ import io
 import json
 import pathlib
 import re
-import shutil
 import tempfile
 import tomllib
 import urllib.parse
 import zipfile
+
+try:
+    from scripts.promote_directory import promote_directory
+except ModuleNotFoundError:  # direct execution: python scripts/download_registry_mods.py
+    from promote_directory import promote_directory
 
 try:
     from scripts.github_api import open_url
@@ -298,9 +302,7 @@ def download_registry_mods(output: pathlib.Path, report_path: pathlib.Path,
             })
         if not downloaded:
             raise ValueError("No compatible registry native mods remain; refusing to publish a core-only build.")
-        if output.exists():
-            shutil.rmtree(output)
-        staging.rename(output)
+        promote_directory(staging, output)
 
     result = {
         "schema": 1,
