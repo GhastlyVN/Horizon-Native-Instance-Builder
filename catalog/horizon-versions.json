@@ -6,16 +6,61 @@
       "assets": [
         {
           "name": "horizon-windows-x64.zip",
-          "size": 78894629,
+          "size": 94770559,
           "url": "https://github.com/GhastlyVN/horizon/releases/download/elyby-nightly/horizon-windows-x64.zip"
         }
       ],
-      "commit": "d2cbe113464f83fe72485278e31f268ee98f92a0",
-      "install_tag": "nightly-2026-12-13-7ec3f5b",
-      "name": "Nightly 2026-12-13 \u00b7 7ec3f5b",
-      "published_at": "2026-12-15T13:16:16Z",
+      "commit": "10bf2749488870f0d329da9d45bdf0f06026bc95",
+      "install_tag": "nightly-2026-12-25-0342a42",
+      "name": "Nightly 2026-12-25 \u00b7 0342a42",
+      "published_at": "2026-12-27T05:44:10Z",
       "tag": "elyby-nightly",
       "url": "https://github.com/GhastlyVN/horizon/releases/tag/elyby-nightly"
+    },
+    {
+      "assets": [
+        {
+          "name": "horizon-windows-x64.zip",
+          "size": 94770559,
+          "url": "https://github.com/GhastlyVN/horizon/releases/download/elyby-nightly-2026-12-25-0342a42/horizon-windows-x64.zip"
+        }
+      ],
+      "commit": "10bf2749488870f0d329da9d45bdf0f06026bc95",
+      "install_tag": "nightly-2026-12-25-0342a42",
+      "name": "Nightly 2026-12-25 \u00b7 0342a42",
+      "published_at": "2026-12-27T05:43:50Z",
+      "tag": "elyby-nightly-2026-12-25-0342a42",
+      "url": "https://github.com/GhastlyVN/horizon/releases/tag/elyby-nightly-2026-12-25-0342a42"
+    },
+    {
+      "assets": [
+        {
+          "name": "horizon-windows-x64.zip",
+          "size": 93016235,
+          "url": "https://github.com/GhastlyVN/horizon/releases/download/elyby-nightly-2026-12-24-ee172b7/horizon-windows-x64.zip"
+        }
+      ],
+      "commit": "e25fd8682c33fa88444779486a1b9bfc807c89ce",
+      "install_tag": "nightly-2026-12-24-ee172b7",
+      "name": "Nightly 2026-12-24 \u00b7 ee172b7",
+      "published_at": "2026-12-24T16:55:30Z",
+      "tag": "elyby-nightly-2026-12-24-ee172b7",
+      "url": "https://github.com/GhastlyVN/horizon/releases/tag/elyby-nightly-2026-12-24-ee172b7"
+    },
+    {
+      "assets": [
+        {
+          "name": "horizon-windows-x64.zip",
+          "size": 92657932,
+          "url": "https://github.com/GhastlyVN/horizon/releases/download/elyby-nightly-2026-12-23-4d72ee1/horizon-windows-x64.zip"
+        }
+      ],
+      "commit": "e25fd8682c33fa88444779486a1b9bfc807c89ce",
+      "install_tag": "nightly-2026-12-23-4d72ee1",
+      "name": "Nightly 2026-12-23 \u00b7 4d72ee1",
+      "published_at": "2026-12-24T09:29:15Z",
+      "tag": "elyby-nightly-2026-12-23-4d72ee1",
+      "url": "https://github.com/GhastlyVN/horizon/releases/tag/elyby-nightly-2026-12-23-4d72ee1"
     },
     {
       "assets": [
