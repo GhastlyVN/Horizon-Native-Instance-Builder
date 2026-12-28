@@ -1,0 +1,44 @@
+name: Build Horizon native mods
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      HORIZON_LAUNCHER_HOME: ${{ github.workspace }}/.launcher
+      HORIZON_HOME: ${{ github.workspace }}/.game
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: GhastlyVN/horizon
+          path: horizon-src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: GhastlyVN/Horizon-Native-Instance-Builder
+          path: builder
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: |
+          set -euo pipefail
+          cargo build --release --locked --manifest-path horizon-src/launcher/Cargo.toml --bin horizon-launcher
+          python builder/scripts/extract_native_mods.py mods --destination unpacked
+          (cd builder && python scripts/resolve_horizon_revision.py --repository GhastlyVN/horizon --ref elyby-nightly --output ../commit.txt --report ../nightly.json)
+          tag=$(python -c 'import json; print(json.load(open("nightly.json"))["install_tag"])')
+          horizon-src/launcher/target/release/horizon-launcher.exe native-build unpacked --version "$tag" --trust-native-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: horizon-native-windows
+          path: .launcher/versions/native-*/
+          include-hidden-files: true
+          if-no-files-found: error
